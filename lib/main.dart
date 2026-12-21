@@ -1843,14 +1843,25 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
             'inline_data': {'mime_type': 'image/jpeg', 'data': base64Encode(bytes)}
           });
         }
+        final uri1 = Uri.https('generativelanguage' '.googleapis.com', '/v1beta/models/gemini-2.5-flash:generateContent');
+        final uri2 = Uri.https('aiplatform' '.googleapis.com', '/v1/publishers/google/models/gemini-2.5-flash:generateContent', {'key': apiKey});
+        final bodyStr = jsonEncode({'contents': [{'parts': parts}]});
 
-       final url = Uri.https('generativelanguage' '.googleapis.com', '/v1beta/models/gemini-2.5-flash:generateContent', {'key': apiKey}).toString();
-
-        final response = await http.post(
-          Uri.parse(url),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({'contents': [{'parts': parts}]}),
+        var response = await http.post(
+          uri1,
+          headers: {'Content-Type': 'application/json', 'x-goog-api-key': apiKey},
+          body: bodyStr,
         ).timeout(const Duration(seconds: 12));
+
+        if (response.statusCode != 200) {
+          response = await http.post(
+            uri2,
+            headers: {'Content-Type': 'application/json'},
+            body: bodyStr,
+          ).timeout(const Duration(seconds: 12));
+        }
+
+
 
         if (response.statusCode == 200) {
           final data = jsonDecode(response.body);
@@ -2001,16 +2012,28 @@ class _AIChatSheetState extends State<AIChatSheet> {
     } else {
       try {
         final systemPrompt = 'أنت مساعد ذكي داخل تطبيق (برنامج رياضي صحي) من تصميم وتطوير م. هيثم طاهر حبيب. التطبيق يحتوي على: الشاشة الرئيسية (السعرات والماكروز والمدرب الذكي)، لحظاتي (تصوير الوجبات)، خططي (جدول التمارين الأسبوعي والمؤقت التصاعدي ومؤقت الراحة)، التحليلات (BMI والوزن)، والإعدادات (حاسبة السعرات الدقيقة). بيانات المستخدم الحالية: ${widget.userContext}. أجب عن أي سؤال يطرحه المستخدم سواء كان عاماً أو رياضياً أو غذائياً بأسلوب ودود ومفيد.';
-       final url = Uri.https('generativelanguage' '.googleapis.com', '/v1beta/models/gemini-2.5-flash:generateContent', {'key': apiKey}).toString();
-        final res = await http.post(
-          Uri.parse(url),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'contents': [
-              {'parts': [{'text': '$systemPrompt\n\nسؤال المستخدم: $text'}]}
-            ]
-          }),
+               final uri1 = Uri.https('generativelanguage' '.googleapis.com', '/v1beta/models/gemini-2.5-flash:generateContent');
+        final uri2 = Uri.https('aiplatform' '.googleapis.com', '/v1/publishers/google/models/gemini-2.5-flash:generateContent', {'key': apiKey});
+        final bodyStr = jsonEncode({
+          'contents': [
+            {'parts': [{'text': '$systemPrompt\n\nسؤال المستخدم: $text'}]}
+          ]
+        });
+
+        var res = await http.post(
+          uri1,
+          headers: {'Content-Type': 'application/json', 'x-goog-api-key': apiKey},
+          body: bodyStr,
         );
+
+        if (res.statusCode != 200) {
+          res = await http.post(
+            uri2,
+            headers: {'Content-Type': 'application/json'},
+            body: bodyStr,
+          );
+        }
+
         if (res.statusCode == 200) {
           final data = jsonDecode(res.body);
           reply = data['candidates'][0]['content']['parts'][0]['text'];
