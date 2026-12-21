@@ -35,7 +35,6 @@ class RiyadiSihiProApp extends StatelessWidget {
   }
 }
 
-// الشعار الدائري الذي يجمع صورتك واسمك م. هيثم طاهر حبيب
 class EngineerBrandBadge extends StatelessWidget {
   final double size;
   final bool showNameBelow;
@@ -83,8 +82,9 @@ class EngineerBrandBadge extends StatelessWidget {
     );
   }
 }
+
 class MealLog {
-  String category; // الفطور، الغداء، العشاء، سناكات
+  String category;
   String name;
   int calories;
   int protein;
@@ -101,10 +101,10 @@ class MealLog {
 }
 
 class CustomExercise {
-  String day; // السبت، الأحد... أو عام
+  String day;
   String title;
-  String type; // المشي، الجري، تمارين القوة، كارديو، السباحة، اليوغا
-  String intensity; // خفيف، متوسط، شديد
+  String type;
+  String intensity;
   int minutes;
   int burnedCal;
   String setsReps;
@@ -118,7 +118,6 @@ class CustomExercise {
 
   factory CustomExercise.fromJson(Map<String, dynamic> j) => CustomExercise(day: j['day'] ?? 'الكل', title: j['title'], type: j['type'], intensity: j['intensity'] ?? 'متوسط', minutes: j['minutes'] ?? 30, burnedCal: j['burnedCal'] ?? 150, setsReps: j['setsReps'] ?? '', mediaPath: j['mediaPath'] ?? '', isVideo: j['isVideo'] ?? false, completed: j['completed'] ?? false);
 }
-
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
   @override
@@ -126,8 +125,9 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
+  bool _isArabic = true;
   int _tabIndex = 0;
-  int _selectedDayIndex = 3; // اليوم الحالي في شريط الأسبوع
+  int _selectedDayIndex = 3;
   String _userName = 'هيثم';
   String _gender = 'male';
   int _age = 34;
@@ -137,19 +137,19 @@ class _MainShellState extends State<MainShell> {
   String _activityLevel = 'خفيف';
   String _dietType = 'عادي اكل كل شي';
 
-  // الأهداف اليومية الدقيقة
   int _targetCal = 1600;
   int _targetProtein = 140;
   int _targetCarbs = 140;
   int _targetFat = 53;
 
-  // الاستهلاك اليومي
   double _waterLiters = 0.0;
   int _streakDays = 1;
   bool _addBurnedToGoal = false;
   List<MealLog> _meals = [];
   List<CustomExercise> _exercises = [];
   List<Map<String, dynamic>> _weightHistory = [];
+
+  String t(String ar, String en) => _isArabic ? ar : en;
 
   @override
   void initState() {
@@ -160,6 +160,7 @@ class _MainShellState extends State<MainShell> {
   Future<void> _loadAll() async {
     final p = await SharedPreferences.getInstance();
     setState(() {
+      _isArabic = p.getBool('isArabic') ?? true;
       _userName = p.getString('userName') ?? 'هيثم';
       _gender = p.getString('gender') ?? 'male';
       _age = p.getInt('age') ?? 34;
@@ -190,6 +191,7 @@ class _MainShellState extends State<MainShell> {
 
   Future<void> _saveAll() async {
     final p = await SharedPreferences.getInstance();
+    await p.setBool('isArabic', _isArabic);
     await p.setString('userName', _userName);
     await p.setString('gender', _gender);
     await p.setInt('age', _age);
@@ -225,68 +227,76 @@ class _MainShellState extends State<MainShell> {
       _buildSettingsAndCalcPage(),
     ];
 
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF0E0F12),
-        elevation: 0,
-        leadingWidth: 110,
-        leading: Row(
-          children: [
-            const SizedBox(width: 10),
-            const EngineerBrandBadge(size: 38),
-            const SizedBox(width: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(color: const Color(0xFF1A1C20), borderRadius: BorderRadius.circular(14)),
-              child: Row(
-                children: [
-                  const Icon(Icons.local_fire_department, color: Colors.orangeAccent, size: 18),
-                  const SizedBox(width: 3),
-                  Text('$_streakDays', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                ],
+    return Directionality(
+      textDirection: _isArabic ? TextDirection.rtl : TextDirection.ltr,
+      child: Scaffold(
+        appBar: AppBar(
+          backgroundColor: const Color(0xFF0E0F12),
+          elevation: 0,
+          leadingWidth: 110,
+          leading: Row(
+            children: [
+              const SizedBox(width: 10),
+              const EngineerBrandBadge(size: 38),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(color: const Color(0xFF1A1C20), borderRadius: BorderRadius.circular(14)),
+                child: Row(
+                  children: [
+                    const Icon(Icons.local_fire_department, color: Colors.orangeAccent, size: 18),
+                    const SizedBox(width: 3),
+                    Text('$_streakDays', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  ],
+                ),
               ),
+            ],
+          ),
+          title: Text(t('برنامج رياضي صحي', 'Healthy Fitness App'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+          centerTitle: true,
+          actions: [
+            TextButton(
+              onPressed: () {
+                setState(() => _isArabic = !_isArabic);
+                _saveAll();
+              },
+              child: Text(_isArabic ? 'EN' : 'عربي', style: const TextStyle(color: Color(0xFF00E676), fontWeight: FontWeight.bold)),
+            ),
+            IconButton(
+              icon: const Icon(Icons.info_outline, color: Color(0xFF00E676)),
+              onPressed: _showAboutDialog,
             ),
           ],
         ),
-        title: const Text('برنامج رياضي صحي', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.info_outline, color: Color(0xFF00E676)),
-            tooltip: 'حول التطبيق',
-            onPressed: _showAboutDialog,
-          ),
-        ],
-      ),
-      body: pages[_tabIndex],
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
-        shape: const CircleBorder(),
-        onPressed: _showQuickActionMenu,
-        child: const Icon(Icons.add, size: 32),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.endDocked,
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _tabIndex,
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: const Color(0xFF14161A),
-        selectedItemColor: const Color(0xFF00E676),
-        unselectedItemColor: Colors.grey,
-        selectedFontSize: 11,
-        unselectedFontSize: 11,
-        onTap: (i) => setState(() => _tabIndex = i),
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home_filled), label: 'الرئيسية'),
-          BottomNavigationBarItem(icon: Icon(Icons.camera_alt_outlined), label: 'لحظاتي'),
-          BottomNavigationBarItem(icon: Icon(Icons.calendar_month_outlined), label: 'خططي'),
-          BottomNavigationBarItem(icon: Icon(Icons.bar_chart_rounded), label: 'التحليلات'),
-          BottomNavigationBarItem(icon: Icon(Icons.settings_outlined), label: 'الإعدادات'),
-        ],
+        body: pages[_tabIndex],
+        floatingActionButton: FloatingActionButton(
+          backgroundColor: Colors.white,
+          foregroundColor: Colors.black,
+          shape: const CircleBorder(),
+          onPressed: _showQuickActionMenu,
+          child: const Icon(Icons.add, size: 32),
+        ),
+        floatingActionButtonLocation: FloatingActionButtonLocation.endDocked,
+        bottomNavigationBar: BottomNavigationBar(
+          currentIndex: _tabIndex,
+          type: BottomNavigationBarType.fixed,
+          backgroundColor: const Color(0xFF14161A),
+          selectedItemColor: const Color(0xFF00E676),
+          unselectedItemColor: Colors.grey,
+          selectedFontSize: 11,
+          unselectedFontSize: 11,
+          onTap: (i) => setState(() => _tabIndex = i),
+          items: [
+            BottomNavigationBarItem(icon: const Icon(Icons.home_filled), label: t('الرئيسية', 'Home')),
+            BottomNavigationBarItem(icon: const Icon(Icons.camera_alt_outlined), label: t('لحظاتي', 'Moments')),
+            BottomNavigationBarItem(icon: const Icon(Icons.calendar_month_outlined), label: t('خططي', 'Plans')),
+            BottomNavigationBarItem(icon: const Icon(Icons.bar_chart_rounded), label: t('التحليلات', 'Analytics')),
+            BottomNavigationBarItem(icon: const Icon(Icons.settings_outlined), label: t('الإعدادات', 'Settings')),
+          ],
+        ),
       ),
     );
   }
-
   Widget _buildMainDashboardPage() {
     int effectiveTarget = _targetCal + (_addBurnedToGoal ? _burnedCal : 0);
     int remainingCal = (effectiveTarget - _consumedCal).clamp(0, 99999);
@@ -296,7 +306,9 @@ class _MainShellState extends State<MainShell> {
     int remCarbs = (_targetCarbs - _consumedCarbs).clamp(0, 9999);
     int remFat = (_targetFat - _consumedFat).clamp(0, 9999);
 
-    final days = ['السبت', 'الأحد', 'الإثنين', 'اليوم', 'الأربعاء', 'الخميس', 'الجمعة'];
+    final days = _isArabic
+        ? ['السبت', 'الأحد', 'الإثنين', 'اليوم', 'الأربعاء', 'الخميس', 'الجمعة']
+        : ['Sat', 'Sun', 'Mon', 'Today', 'Wed', 'Thu', 'Fri'];
     final nums = ['18', '19', '20', '21', '22', '23', '24'];
 
     return SingleChildScrollView(
@@ -304,7 +316,6 @@ class _MainShellState extends State<MainShell> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // شريط أيام الأسبوع التفاعلي مثل الفيديو
           SizedBox(
             height: 68,
             child: ListView.builder(
@@ -341,7 +352,16 @@ class _MainShellState extends State<MainShell> {
           ),
           const SizedBox(height: 12),
 
-          // بطاقة السعرات المتبقية الكبيرة
+          SmartCoachBanner(
+            isArabic: _isArabic,
+            remainingCal: remainingCal,
+            remainingProtein: remProtein,
+            waterLiters: _waterLiters,
+            completedWorkouts: _exercises.where((e) => e.completed).length,
+            totalMeals: _meals.length,
+          ),
+          const SizedBox(height: 12),
+
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(color: const Color(0xFF1A1C20), borderRadius: BorderRadius.circular(22)),
@@ -363,7 +383,7 @@ class _MainShellState extends State<MainShell> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text('$remainingCal', style: const TextStyle(fontSize: 36, fontWeight: FontWeight.bold, color: Colors.white)),
-                    const Text('السعرات المتبقية', style: TextStyle(color: Colors.grey, fontSize: 14)),
+                    Text(t('السعرات المتبقية', 'Remaining Calories'), style: const TextStyle(color: Colors.grey, fontSize: 14)),
                   ],
                 ),
               ],
@@ -371,40 +391,36 @@ class _MainShellState extends State<MainShell> {
           ),
           const SizedBox(height: 12),
 
-          // البطاقات الثلاث التفاعلية: البروتين المتبقي / الكارب المتبقي / الدهون المتبقية
           Row(
             children: [
-              Expanded(child: _MacroFlipCard(title: 'البروتين\nالمتبقي', remaining: remProtein, consumed: _consumedProtein, target: _targetProtein, icon: '🥚', color: const Color(0xFFFF7043))),
+              Expanded(child: _MacroFlipCard(title: t('البروتين\nالمتبقي', 'Protein\nLeft'), remaining: remProtein, consumed: _consumedProtein, target: _targetProtein, icon: '🥚', color: const Color(0xFFFF7043), isArabic: _isArabic)),
               const SizedBox(width: 10),
-              Expanded(child: _MacroFlipCard(title: 'الكارب\nالمتبقي', remaining: remCarbs, consumed: _consumedCarbs, target: _targetCarbs, icon: '🌾', color: const Color(0xFFFFCA28))),
+              Expanded(child: _MacroFlipCard(title: t('الكارب\nالمتبقي', 'Carbs\nLeft'), remaining: remCarbs, consumed: _consumedCarbs, target: _targetCarbs, icon: '🌾', color: const Color(0xFFFFCA28), isArabic: _isArabic)),
               const SizedBox(width: 10),
-              Expanded(child: _MacroFlipCard(title: 'الدهون\nالمتبقية', remaining: remFat, consumed: _consumedFat, target: _targetFat, icon: '🧈', color: const Color(0xFF42A5F5))),
+              Expanded(child: _MacroFlipCard(title: t('الدهون\nالمتبقي', 'Fat\nLeft'), remaining: remFat, consumed: _consumedFat, target: _targetFat, icon: '🧈', color: const Color(0xFF42A5F5), isArabic: _isArabic)),
             ],
           ),
           const SizedBox(height: 14),
-          // أزرار الوصول السريع الثلاثة (الوجبات - التمارين - الصحة)
           Row(
             children: [
-              Expanded(child: _quickNavBox('الوجبات', 'طعامك اليومي', Icons.restaurant_menu, Colors.blueAccent, () => _showAddMealOptions('الفطور'))),
+              Expanded(child: _quickNavBox(t('الوجبات', 'Meals'), t('طعامك اليومي', 'Daily food'), Icons.restaurant_menu, Colors.blueAccent, () => _showAddMealOptions('الفطور'))),
               const SizedBox(width: 8),
-              Expanded(child: _quickNavBox('التمارين', 'نشاط رياضي', Icons.fitness_center, Colors.amber, () => setState(() => _tabIndex = 2))),
+              Expanded(child: _quickNavBox(t('التمارين', 'Workouts'), t('نشاط رياضي', 'Activity'), Icons.fitness_center, Colors.amber, () => setState(() => _tabIndex = 2))),
               const SizedBox(width: 8),
-              Expanded(child: _quickNavBox('الصحة', 'بياناتك الحيوية', Icons.monitor_heart, Colors.pinkAccent, () => setState(() => _tabIndex = 3))),
+              Expanded(child: _quickNavBox(t('الصحة', 'Health'), t('بياناتك الحيوية', 'Vitals'), Icons.monitor_heart, Colors.pinkAccent, () => setState(() => _tabIndex = 3))),
             ],
           ),
           const SizedBox(height: 20),
 
-          // قسم الوجبات المسجلة
-          const Text('الوجبات المسجلة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text(t('الوجبات المسجلة', 'Logged Meals'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 10),
-          _mealCategoryTile('الفطور', '☀️'),
-          _mealCategoryTile('الغداء', '🍽️'),
-          _mealCategoryTile('العشاء', '🍱'),
-          _mealCategoryTile('سناكات', '🍪'),
+          _mealCategoryTile('الفطور', 'Breakfast', '☀️'),
+          _mealCategoryTile('الغداء', 'Lunch', '🍽️'),
+          _mealCategoryTile('العشاء', 'Dinner', '🍱'),
+          _mealCategoryTile('سناكات', 'Snacks', '🍪'),
           const SizedBox(height: 20),
 
-          // قسم التمارين المسجلة
-          const Text('التمارين المسجلة', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text(t('التمارين المسجلة', 'Logged Workouts'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.all(16),
@@ -422,8 +438,8 @@ class _MainShellState extends State<MainShell> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('إجمالي اليوم', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                          Text('$_burnedCal سعرة • $_totalExerciseMins دقيقة تمرين', style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                          Text(t('إجمالي اليوم', 'Daily Total'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                          Text('$_burnedCal ${t('سعرة', 'kcal')} • $_totalExerciseMins ${t('دقيقة تمرين', 'min workout')}', style: const TextStyle(color: Colors.grey, fontSize: 13)),
                         ],
                       ),
                     ),
@@ -442,12 +458,12 @@ class _MainShellState extends State<MainShell> {
                         _saveAll();
                       },
                     ),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text('السعرات المحروقة', style: TextStyle(fontWeight: FontWeight.bold)),
-                          Text('نضيف السعرات اللي حرقتها لهدفك اليومي', style: TextStyle(color: Colors.grey, fontSize: 11)),
+                          Text(t('السعرات المحروقة', 'Burned Calories'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                          Text(t('نضيف السعرات اللي حرقتها لهدفك اليومي', 'Add burned calories to daily goal'), style: const TextStyle(color: Colors.grey, fontSize: 11)),
                         ],
                       ),
                     ),
@@ -458,8 +474,7 @@ class _MainShellState extends State<MainShell> {
           ),
           const SizedBox(height: 20),
 
-          // قسم البيانات الحيوية (شرب الماء + الوزن)
-          const Text('البيانات الحيوية', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text(t('البيانات الحيوية', 'Vital Data'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.all(16),
@@ -469,14 +484,14 @@ class _MainShellState extends State<MainShell> {
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(backgroundColor: Colors.blueAccent, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                   onPressed: _showAddWaterSheet,
-                  child: const Text('إضافة ماء'),
+                  child: Text(t('إضافة ماء', 'Add Water')),
                 ),
                 const Spacer(),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text('${_waterLiters.toStringAsFixed(2)} لتر', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-                    const Text('الماء المستهلك', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                    Text('${_waterLiters.toStringAsFixed(2)} ${t('لتر', 'L')}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                    Text(t('الماء المستهلك', 'Water Consumed'), style: const TextStyle(color: Colors.grey, fontSize: 12)),
                   ],
                 ),
                 const SizedBox(width: 12),
@@ -493,14 +508,14 @@ class _MainShellState extends State<MainShell> {
                 OutlinedButton.icon(
                   onPressed: _showAddWeightDialog,
                   icon: const Icon(Icons.add, size: 18),
-                  label: const Text('تسجيل'),
+                  label: Text(t('تسجيل', 'Log')),
                 ),
                 const Spacer(),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text('${_currentWeight.toStringAsFixed(1)} كج', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-                    Text('الهدف: ${_targetWeight.toStringAsFixed(1)} كج', style: const TextStyle(color: Color(0xFF00E676), fontSize: 12)),
+                    Text('${_currentWeight.toStringAsFixed(1)} ${t('كج', 'kg')}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                    Text('${t('الهدف', 'Goal')}: ${_targetWeight.toStringAsFixed(1)} ${t('كج', 'kg')}', style: const TextStyle(color: Color(0xFF00E676), fontSize: 12)),
                   ],
                 ),
                 const SizedBox(width: 12),
@@ -531,8 +546,8 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  Widget _mealCategoryTile(String cat, String emoji) {
-    final catMeals = _meals.where((m) => m.category == cat).toList();
+  Widget _mealCategoryTile(String catAr, String catEn, String emoji) {
+    final catMeals = _meals.where((m) => m.category == catAr).toList();
     int cals = catMeals.fold(0, (s, m) => s + m.calories);
     int prot = catMeals.fold(0, (s, m) => s + m.protein);
     int carb = catMeals.fold(0, (s, m) => s + m.carbs);
@@ -544,7 +559,7 @@ class _MainShellState extends State<MainShell> {
       child: ExpansionTile(
         leading: IconButton(
           icon: const CircleAvatar(radius: 16, backgroundColor: Color(0xFF2A2D34), child: Icon(Icons.add, color: Colors.white, size: 18)),
-          onPressed: () => _showAddMealOptions(cat),
+          onPressed: () => _showAddMealOptions(catAr),
         ),
         title: Row(
           mainAxisAlignment: MainAxisAlignment.end,
@@ -552,8 +567,8 @@ class _MainShellState extends State<MainShell> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(cat, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                Text('$cals سعرة • $prot بروتين | $carb كارب | $fat دهون', style: const TextStyle(color: Colors.grey, fontSize: 11)),
+                Text(t(catAr, catEn), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                Text('$cals ${t('سعرة', 'kcal')} • ${prot}g P | ${carb}g C | ${fat}g F', style: const TextStyle(color: Colors.grey, fontSize: 11)),
               ],
             ),
             const SizedBox(width: 10),
@@ -562,7 +577,7 @@ class _MainShellState extends State<MainShell> {
         ),
         children: catMeals.map((m) => ListTile(
           title: Text(m.name),
-          subtitle: Text('${m.calories} سعرة (${m.protein}p / ${m.carbs}c / ${m.fat}f)'),
+          subtitle: Text('${m.calories} kcal (${m.protein}p / ${m.carbs}c / ${m.fat}f)'),
           trailing: IconButton(
             icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 20),
             onPressed: () {
@@ -588,20 +603,20 @@ class _MainShellState extends State<MainShell> {
                 style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00E676), foregroundColor: Colors.black, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                 onPressed: _showAddExerciseModal,
                 icon: const Icon(Icons.add),
-                label: const Text('إضافة تمرين / كورس', style: TextStyle(fontWeight: FontWeight.bold)),
+                label: Text(t('إضافة تمرين / كورس', 'Add Workout'), style: const TextStyle(fontWeight: FontWeight.bold)),
               ),
-              const Text('جدول تماريني وكورساتي', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              Text(t('جدول تماريني وكورساتي', 'My Workout Schedule'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             ],
           ),
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(color: const Color(0xFF1A1C20), borderRadius: BorderRadius.circular(16)),
-            child: const Row(
+            child: Row(
               children: [
-                Text('💡', style: TextStyle(fontSize: 22)),
-                SizedBox(width: 10),
-                Expanded(child: Text('أضف تمارينك لكل يوم (مشي، كارديو، قوة) وارفع صور أو فيديوهات توضيحية للحركة بدون الحاجة للإنترنت.', style: TextStyle(color: Colors.grey, fontSize: 12))),
+                const Text('💡', style: TextStyle(fontSize: 22)),
+                const SizedBox(width: 10),
+                Expanded(child: Text(t('أضف تمارينك لكل يوم (مشي، كارديو، قوة) وارفع صور أو فيديوهات توضيحية للحركة بدون الحاجة للإنترنت.', 'Add daily workouts (walk, cardio, strength) with photos or videos offline.'), style: const TextStyle(color: Colors.grey, fontSize: 12))),
               ],
             ),
           ),
@@ -622,7 +637,7 @@ class _MainShellState extends State<MainShell> {
                         color: dayEx.isEmpty ? Colors.white10 : const Color(0xFF00E676).withOpacity(0.2),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Text(dayEx.isEmpty ? 'يوم راحة 😴' : '${dayEx.length} تمارين 💪', style: TextStyle(fontSize: 12, color: dayEx.isEmpty ? Colors.grey : const Color(0xFF00E676), fontWeight: FontWeight.bold)),
+                      child: Text(dayEx.isEmpty ? t('يوم راحة 😴', 'Rest Day 😴') : '${dayEx.length} ${t('تمارين 💪', 'Workouts 💪')}', style: TextStyle(fontSize: 12, color: dayEx.isEmpty ? Colors.grey : const Color(0xFF00E676), fontWeight: FontWeight.bold)),
                     ),
                     Text(dayName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                   ],
@@ -634,7 +649,7 @@ class _MainShellState extends State<MainShell> {
                       child: TextButton.icon(
                         onPressed: () => _showAddExerciseModal(defaultDay: dayName),
                         icon: const Icon(Icons.add_circle_outline, color: Color(0xFF00E676)),
-                        label: Text('أضف تمرين ليوم $dayName', style: const TextStyle(color: Color(0xFF00E676))),
+                        label: Text('${t('أضف تمرين ليوم', 'Add workout for')} $dayName', style: const TextStyle(color: Color(0xFF00E676))),
                       ),
                     ),
                   ...dayEx.map((ex) => Column(
@@ -653,13 +668,26 @@ class _MainShellState extends State<MainShell> {
                           },
                         ),
                         title: Text(ex.title, style: TextStyle(fontWeight: FontWeight.bold, decoration: ex.completed ? TextDecoration.lineThrough : null)),
-                        subtitle: Text('${ex.type} • ${ex.intensity} • ${ex.minutes} دقيقة • ${ex.setsReps} (${ex.burnedCal} سعرة)', style: const TextStyle(fontSize: 12, color: Color(0xFF00E676))),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                          onPressed: () {
-                            setState(() => _exercises.remove(ex));
-                            _saveAll();
-                          },
+                        subtitle: Text('${ex.type} • ${ex.minutes} min • ${ex.setsReps}', style: const TextStyle(fontSize: 12, color: Color(0xFF00E676))),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.timer, color: Colors.amber),
+                              onPressed: () => showModalBottomSheet(
+                                context: context,
+                                backgroundColor: const Color(0xFF1A1C20),
+                                builder: (_) => RestTimerModal(exerciseName: ex.title, isArabic: _isArabic),
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                              onPressed: () {
+                                setState(() => _exercises.remove(ex));
+                                _saveAll();
+                              },
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -679,9 +707,9 @@ class _MainShellState extends State<MainShell> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          const Text('لحظاتي ويومياتي الغذائية 📸', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+          Text(t('لحظاتي ويومياتي الغذائية 📸', 'Food Moments 📸'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
           const SizedBox(height: 6),
-          const Text('صوّر وجباتك واحفظ ذكريات التزامك الصحي', style: TextStyle(color: Colors.grey, fontSize: 13)),
+          Text(t('صوّر وجباتك واحفظ ذكريات التزامك الصحي', 'Snap your meals and track progress'), style: const TextStyle(color: Colors.grey, fontSize: 13)),
           const SizedBox(height: 16),
           Expanded(
             child: photoMeals.isEmpty
@@ -691,13 +719,13 @@ class _MainShellState extends State<MainShell> {
                       children: [
                         const Icon(Icons.camera_alt_outlined, size: 64, color: Colors.grey),
                         const SizedBox(height: 12),
-                        const Text('لا توجد صور وجبات مسجلة بعد', style: TextStyle(color: Colors.grey)),
+                        Text(t('لا توجد صور وجبات مسجلة بعد', 'No meal photos yet'), style: const TextStyle(color: Colors.grey)),
                         const SizedBox(height: 12),
                         ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00E676), foregroundColor: Colors.black),
                           onPressed: () => _showAddMealOptions('الغداء'),
                           icon: const Icon(Icons.camera_alt),
-                          label: const Text('صوّر وجبتك الآن'),
+                          label: Text(t('صوّر وجبتك الآن', 'Add Meal Photo')),
                         ),
                       ],
                     ),
@@ -720,7 +748,7 @@ class _MainShellState extends State<MainShell> {
                                 children: [
                                   Text('${m.name} (${m.category})', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                                   const SizedBox(height: 4),
-                                  Text('${m.calories} سعرة • ${m.protein}g بروتين • ${m.carbs}g كارب • ${m.fat}g دهون', style: const TextStyle(color: Color(0xFF00E676), fontSize: 12)),
+                                  Text('${m.calories} kcal • ${m.protein}g P • ${m.carbs}g C • ${m.fat}g F', style: const TextStyle(color: Color(0xFF00E676), fontSize: 12)),
                                 ],
                               ),
                             )
@@ -734,17 +762,20 @@ class _MainShellState extends State<MainShell> {
       ),
     );
   }
+
   Widget _buildAnalyticsPage() {
     double heightM = _height / 100.0;
     double bmi = heightM > 0 ? (_currentWeight / (heightM * heightM)) : 0;
-    String bmiStatus = bmi < 18.5 ? 'نقص في الوزن' : (bmi < 25 ? 'وزن مثالي وصحي ✅' : (bmi < 30 ? 'زيادة معتدلة في الوزن' : 'سمنة - تحتاج خطة تنشيف'));
+    String bmiStatus = bmi < 18.5
+        ? t('نقص في الوزن', 'Underweight')
+        : (bmi < 25 ? t('وزن مثالي وصحي ✅', 'Healthy Weight ✅') : (bmi < 30 ? t('زيادة معتدلة', 'Overweight') : t('سمنة - تحتاج تنشيف', 'Obese')));
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          const Text('التحليلات ومؤشرات التقدم 📊', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+          Text(t('التحليلات ومؤشرات التقدم 📊', 'Analytics & Progress 📊'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.all(18),
@@ -752,7 +783,7 @@ class _MainShellState extends State<MainShell> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                const Text('مؤشر كتلة الجسم (BMI)', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                Text(t('مؤشر كتلة الجسم (BMI)', 'Body Mass Index (BMI)'), style: const TextStyle(color: Colors.grey, fontSize: 13)),
                 const SizedBox(height: 6),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -785,11 +816,11 @@ class _MainShellState extends State<MainShell> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                const Text('سجل قياسات الوزن', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                Text(t('سجل قياسات الوزن', 'Weight History'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                 const SizedBox(height: 10),
                 ..._weightHistory.reversed.map((w) => ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: Text('${w['weight']} كج', style: const TextStyle(color: Color(0xFF00E676), fontWeight: FontWeight.bold, fontSize: 16)),
+                  leading: Text('${w['weight']} kg', style: const TextStyle(color: Color(0xFF00E676), fontWeight: FontWeight.bold, fontSize: 16)),
                   title: Text(w['date'].toString(), textAlign: TextAlign.right),
                 )),
               ],
@@ -805,19 +836,14 @@ class _MainShellState extends State<MainShell> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          const Text('الإعدادات وحاسبة السعرات', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          Text(t('الإعدادات وحاسبة السعرات', 'Settings & Calculator'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
           const SizedBox(height: 14),
-
-          // بطاقة الملف الشخصي والتوقيع الدائري
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(color: const Color(0xFF1A1C20), borderRadius: BorderRadius.circular(20)),
             child: Row(
               children: [
-                IconButton(
-                  icon: const Icon(Icons.edit, color: Color(0xFF00E676)),
-                  onPressed: _showEditProfileDialog,
-                ),
+                IconButton(icon: const Icon(Icons.edit, color: Color(0xFF00E676)), onPressed: _showEditProfileDialog),
                 const Spacer(),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
@@ -832,8 +858,6 @@ class _MainShellState extends State<MainShell> {
             ),
           ),
           const SizedBox(height: 16),
-
-          // بطاقة خطتك وهدفك وحاسبة السعرات الدقيقة
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(color: const Color(0xFF1A1C20), borderRadius: BorderRadius.circular(20)),
@@ -846,75 +870,45 @@ class _MainShellState extends State<MainShell> {
                     TextButton.icon(
                       onPressed: _showAccurateCalorieCalculatorSheet,
                       icon: const Icon(Icons.calculate, color: Colors.blueAccent, size: 18),
-                      label: const Text('حاسبة دقيقة <', style: TextStyle(color: Colors.blueAccent, fontWeight: FontWeight.bold)),
+                      label: Text(t('حاسبة دقيقة <', 'Calculator <'), style: const TextStyle(color: Colors.blueAccent, fontWeight: FontWeight.bold)),
                     ),
-                    const Text('هدفي وسعراتي اليومية 🎯', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    Text(t('هدفي وسعراتي اليومية 🎯', 'Daily Target 🎯'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                   ],
                 ),
                 const Divider(color: Colors.white12),
-                _infoRow('الوزن المستهدف', '${_targetWeight.toStringAsFixed(1)} كج'),
-                _infoRow('السعرات اليومية', '$_targetCal سعرة'),
-                _infoRow('مستوى النشاط', _activityLevel),
-                _infoRow('نظام الأكل', _dietType),
+                _infoRow(t('الوزن المستهدف', 'Goal Weight'), '${_targetWeight.toStringAsFixed(1)} kg'),
+                _infoRow(t('السعرات اليومية', 'Daily Calories'), '$_targetCal kcal'),
+                _infoRow(t('مستوى النشاط', 'Activity'), _activityLevel),
                 const SizedBox(height: 10),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    _miniMacro('دهون', '${_targetFat}g', Colors.blueAccent),
-                    _miniMacro('كارب', '${_targetCarbs}g', Colors.amber),
-                    _miniMacro('بروتين', '${_targetProtein}g', Colors.deepOrangeAccent),
+                    _miniMacro(t('دهون', 'Fat'), '${_targetFat}g', Colors.blueAccent),
+                    _miniMacro(t('كارب', 'Carbs'), '${_targetCarbs}g', Colors.amber),
+                    _miniMacro(t('بروتين', 'Protein'), '${_targetProtein}g', Colors.deepOrangeAccent),
                   ],
                 ),
               ],
             ),
           ),
           const SizedBox(height: 16),
-
-          // بطاقة بياناتي
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(color: const Color(0xFF1A1C20), borderRadius: BorderRadius.circular(20)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    TextButton(
-                      onPressed: _showEditProfileDialog,
-                      child: const Text('تعديل <', style: TextStyle(color: Colors.blueAccent)),
-                    ),
-                    const Text('بياناتي الجسدية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                  ],
-                ),
-                const Divider(color: Colors.white12),
-                _infoRow('الجنس', _gender == 'male' ? 'ذكر 👨' : 'أنثى 👩'),
-                _infoRow('العمر', '$_age سنة'),
-                _infoRow('الطول', '${_height.toStringAsFixed(0)} سم'),
-                _infoRow('الوزن الحالي', '${_currentWeight.toStringAsFixed(1)} كج'),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // تسجيل الدخول الاجتماعي ومشاركة التطبيق للأجر
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: const Color(0xFF1A1C20), borderRadius: BorderRadius.circular(20)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                const Text('الربط الاجتماعي ونشر التطبيق 🌐', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                Text(t('الربط الاجتماعي ونشر التطبيق 🌐', 'Social & Share 🌐'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                 const SizedBox(height: 10),
-                _socialLoginTile('تسجيل الدخول عبر Google', Icons.g_mobiledata, Colors.redAccent),
-                _socialLoginTile('تسجيل الدخول عبر Facebook', Icons.facebook, Colors.blueAccent),
-                _socialLoginTile('مشاركة عبر Instagram / TikTok', Icons.share, Colors.purpleAccent),
+                _socialLoginTile('Google', Icons.g_mobiledata, Colors.redAccent),
+                _socialLoginTile('Facebook', Icons.facebook, Colors.blueAccent),
+                _socialLoginTile('Instagram / TikTok', Icons.share, Colors.purpleAccent),
                 const SizedBox(height: 12),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00E676), foregroundColor: Colors.black, minimumSize: const Size(double.infinity, 48)),
                   onPressed: () => Share.share('حمّل تطبيق (برنامج رياضي صحي) المجاني لوجه الله تعالى - تصميم وتطوير م. هيثم طاهر حبيب!'),
                   icon: const Icon(Icons.volunteer_activism),
-                  label: const Text('انشر البرنامج لوجه الله تعالى', style: TextStyle(fontWeight: FontWeight.bold)),
+                  label: Text(t('انشر البرنامج لوجه الله تعالى', 'Share Free App'), style: const TextStyle(fontWeight: FontWeight.bold)),
                 ),
               ],
             ),
@@ -950,20 +944,17 @@ class _MainShellState extends State<MainShell> {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: Icon(icon, color: c, size: 28),
-      title: Text(title, textAlign: TextAlign.right, style: const TextStyle(fontSize: 14)),
+      title: Text('${t('تسجيل الدخول عبر', 'Sign in with')} $title', style: const TextStyle(fontSize: 14)),
       trailing: const Icon(Icons.chevron_left, color: Colors.grey),
-      onTap: () {
-        _showEditProfileDialog();
-      },
+      onTap: _showEditProfileDialog,
     );
   }
-  // حاسبة السعرات الدقيقة (تعتمد معادلة Mifflin المعدلة + عجز ذكي ومنطقي للذكر والأنثى)
   void _showAccurateCalorieCalculatorSheet() {
     String calcGender = _gender;
     final ageC = TextEditingController(text: '$_age');
     final heightC = TextEditingController(text: '${_height.toInt()}');
     final weightC = TextEditingController(text: '${_currentWeight.toInt()}');
-    double actFactor = 1.25; // معامل نشاط واقعي غير مبالغ فيه
+    double actFactor = 1.25;
     int? maintainCal;
 
     showModalBottomSheet(
@@ -973,41 +964,41 @@ class _MainShellState extends State<MainShell> {
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModal) => Directionality(
-          textDirection: TextDirection.rtl,
+          textDirection: _isArabic ? TextDirection.rtl : TextDirection.ltr,
           child: Padding(
             padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom + 20, left: 20, right: 20, top: 20),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('حاسبة السعرات والماكروز الدقيقة 🎯', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  Text(t('حاسبة السعرات والماكروز الدقيقة 🎯', 'Accurate Calorie Calculator 🎯'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      Expanded(child: ChoiceChip(label: const Center(child: Text('ذكر 👨')), selected: calcGender == 'male', selectedColor: const Color(0xFF00E676), labelStyle: TextStyle(color: calcGender == 'male' ? Colors.black : Colors.white), onSelected: (_) => setModal(() => calcGender = 'male'))),
+                      Expanded(child: ChoiceChip(label: Center(child: Text(t('ذكر 👨', 'Male 👨'))), selected: calcGender == 'male', selectedColor: const Color(0xFF00E676), labelStyle: TextStyle(color: calcGender == 'male' ? Colors.black : Colors.white), onSelected: (_) => setModal(() => calcGender = 'male'))),
                       const SizedBox(width: 10),
-                      Expanded(child: ChoiceChip(label: const Center(child: Text('أنثى 👩')), selected: calcGender == 'female', selectedColor: const Color(0xFF00E676), labelStyle: TextStyle(color: calcGender == 'female' ? Colors.black : Colors.white), onSelected: (_) => setModal(() => calcGender = 'female'))),
+                      Expanded(child: ChoiceChip(label: Center(child: Text(t('أنثى 👩', 'Female 👩'))), selected: calcGender == 'female', selectedColor: const Color(0xFF00E676), labelStyle: TextStyle(color: calcGender == 'female' ? Colors.black : Colors.white), onSelected: (_) => setModal(() => calcGender = 'female'))),
                     ],
                   ),
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      Expanded(child: TextField(controller: ageC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'العمر', border: OutlineInputBorder()))),
+                      Expanded(child: TextField(controller: ageC, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: t('العمر', 'Age'), border: const OutlineInputBorder()))),
                       const SizedBox(width: 8),
-                      Expanded(child: TextField(controller: heightC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'الطول (سم)', border: OutlineInputBorder()))),
+                      Expanded(child: TextField(controller: heightC, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: t('الطول (سم)', 'Height'), border: const OutlineInputBorder()))),
                       const SizedBox(width: 8),
-                      Expanded(child: TextField(controller: weightC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'الوزن (كج)', border: OutlineInputBorder()))),
+                      Expanded(child: TextField(controller: weightC, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: t('الوزن (كج)', 'Weight'), border: const OutlineInputBorder()))),
                     ],
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<double>(
                     value: actFactor,
-                    decoration: const InputDecoration(labelText: 'مستوى النشاط الحقيقي', border: OutlineInputBorder()),
-                    items: const [
-                      DropdownMenuItem(value: 1.15, child: Text('بيني وبينك ما أتمرن (مكتبي)')),
-                      DropdownMenuItem(value: 1.25, child: Text('ع الخفيف (1-3 أيام بالأسبوع)')),
-                      DropdownMenuItem(value: 1.38, child: Text('رياضي منتظم (3-5 أيام)')),
-                      DropdownMenuItem(value: 1.50, child: Text('رياضي محترف (يومياً)')),
+                    decoration: InputDecoration(labelText: t('مستوى النشاط', 'Activity Level'), border: const OutlineInputBorder()),
+                    items: [
+                      DropdownMenuItem(value: 1.15, child: Text(t('خامل (مكتبي)', 'Sedentary'))),
+                      DropdownMenuItem(value: 1.25, child: Text(t('ع الخفيف (1-3 أيام)', 'Light (1-3 days)'))),
+                      DropdownMenuItem(value: 1.38, child: Text(t('رياضي منتظم (3-5 أيام)', 'Moderate (3-5 days)'))),
+                      DropdownMenuItem(value: 1.50, child: Text(t('رياضي محترف (يومياً)', 'Active (Daily)'))),
                     ],
                     onChanged: (v) => setModal(() => actFactor = v!),
                   ),
@@ -1018,17 +1009,16 @@ class _MainShellState extends State<MainShell> {
                       final a = double.tryParse(ageC.text) ?? 30;
                       final h = double.tryParse(heightC.text) ?? 170;
                       final w = double.tryParse(weightC.text) ?? 75;
-                      // معادلة دقيقة ومنطقية جداً
                       double bmr = (10 * w) + (6.25 * h) - (5 * a) + (calcGender == 'male' ? 5 : -161);
                       setModal(() => maintainCal = (bmr * actFactor).round());
                     },
-                    child: const Text('احسب سعراتي بدقة', style: TextStyle(fontWeight: FontWeight.bold)),
+                    child: Text(t('احسب سعراتي بدقة', 'Calculate Now'), style: const TextStyle(fontWeight: FontWeight.bold)),
                   ),
                   if (maintainCal != null) ...[
                     const SizedBox(height: 14),
-                    _calcResultTile('نزول الوزن (تنشيف ذكي) 🔥', (maintainCal! * 0.78).round(), Colors.orangeAccent, ctx),
-                    _calcResultTile('تثبيت الوزن الحالي ⚖️', maintainCal!, Colors.blueAccent, ctx),
-                    _calcResultTile('زيادة الوزن (تضخيم صافي) 💪', (maintainCal! * 1.15).round(), const Color(0xFF00E676), ctx),
+                    _calcResultTile(t('نزول الوزن (تنشيف ذكي) 🔥', 'Fat Loss (Cut) 🔥'), (maintainCal! * 0.78).round(), Colors.orangeAccent, ctx),
+                    _calcResultTile(t('تثبيت الوزن الحالي ⚖️', 'Maintain Weight ⚖️'), maintainCal!, Colors.blueAccent, ctx),
+                    _calcResultTile(t('زيادة الوزن (تضخيم صافي) 💪', 'Muscle Gain (Bulk) 💪'), (maintainCal! * 1.15).round(), const Color(0xFF00E676), ctx),
                   ]
                 ],
               ),
@@ -1049,7 +1039,7 @@ class _MainShellState extends State<MainShell> {
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-        subtitle: Text('$cals سعرة • ${prot}g بروتين | ${carbs}g كارب | ${fat}g دهون', style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.bold)),
+        subtitle: Text('$cals kcal • ${prot}g P | ${carbs}g C | ${fat}g F', style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.bold)),
         trailing: ElevatedButton(
           style: ElevatedButton.styleFrom(backgroundColor: c, foregroundColor: Colors.black),
           onPressed: () {
@@ -1061,9 +1051,8 @@ class _MainShellState extends State<MainShell> {
             });
             _saveAll();
             Navigator.pop(sheetCtx);
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تم اعتماد خطة $cals سعرة بنجاح!')));
           },
-          child: const Text('اعتماد'),
+          child: Text(t('اعتماد', 'Apply')),
         ),
       ),
     );
@@ -1075,15 +1064,15 @@ class _MainShellState extends State<MainShell> {
     showDialog(
       context: context,
       builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
+        textDirection: _isArabic ? TextDirection.rtl : TextDirection.ltr,
         child: AlertDialog(
-          title: const Text('تعديل الاسم والهدف'),
+          title: Text(t('تعديل الاسم والهدف', 'Edit Profile')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: nameC, decoration: const InputDecoration(labelText: 'الاسم')),
+              TextField(controller: nameC, decoration: InputDecoration(labelText: t('الاسم', 'Name'))),
               const SizedBox(height: 10),
-              TextField(controller: targetWC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'الوزن المستهدف (كج)')),
+              TextField(controller: targetWC, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: t('الوزن المستهدف (كج)', 'Goal Weight'))),
             ],
           ),
           actions: [
@@ -1096,7 +1085,7 @@ class _MainShellState extends State<MainShell> {
                 _saveAll();
                 Navigator.pop(ctx);
               },
-              child: const Text('حفظ'),
+              child: Text(t('حفظ', 'Save')),
             )
           ],
         ),
@@ -1108,7 +1097,7 @@ class _MainShellState extends State<MainShell> {
     showDialog(
       context: context,
       builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
+        textDirection: _isArabic ? TextDirection.rtl : TextDirection.ltr,
         child: AlertDialog(
           backgroundColor: const Color(0xFF1A1C20),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
@@ -1139,27 +1128,27 @@ class _MainShellState extends State<MainShell> {
       backgroundColor: const Color(0xFF1A1C20),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
+        textDirection: _isArabic ? TextDirection.rtl : TextDirection.ltr,
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('إضافة سريعة ⚡', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              Text(t('إضافة سريعة ⚡', 'Quick Add ⚡'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 16),
               Row(
                 children: [
-                  Expanded(child: _menuCard('صوّر أكلك 📸', Colors.blueAccent, () { Navigator.pop(ctx); _addMealWithCameraOrManual('الغداء', withPhoto: true); })),
+                  Expanded(child: _menuCard(t('صوّر أكلك 📸', 'Photo Meal 📸'), Colors.blueAccent, () { Navigator.pop(ctx); _addMealWithCameraOrManual('الغداء', withPhoto: true); })),
                   const SizedBox(width: 10),
-                  Expanded(child: _menuCard('إدخال وجبة 🍽️', Colors.orangeAccent, () { Navigator.pop(ctx); _addMealWithCameraOrManual('الغداء', withPhoto: false); })),
+                  Expanded(child: _menuCard(t('إدخال وجبة 🍽️', 'Log Meal 🍽️'), Colors.orangeAccent, () { Navigator.pop(ctx); _addMealWithCameraOrManual('الغداء', withPhoto: false); })),
                 ],
               ),
               const SizedBox(height: 10),
               Row(
                 children: [
-                  Expanded(child: _menuCard('إضافة تمرين 💪', const Color(0xFF00E676), () { Navigator.pop(ctx); _showAddExerciseModal(); })),
+                  Expanded(child: _menuCard(t('إضافة تمرين 💪', 'Add Workout 💪'), const Color(0xFF00E676), () { Navigator.pop(ctx); _showAddExerciseModal(); })),
                   const SizedBox(width: 10),
-                  Expanded(child: _menuCard('إضافة ماء 💧', Colors.lightBlueAccent, () { Navigator.pop(ctx); _showAddWaterSheet(); })),
+                  Expanded(child: _menuCard(t('إضافة ماء 💧', 'Add Water 💧'), Colors.lightBlueAccent, () { Navigator.pop(ctx); _showAddWaterSheet(); })),
                 ],
               ),
             ],
@@ -1187,24 +1176,22 @@ class _MainShellState extends State<MainShell> {
       backgroundColor: const Color(0xFF1A1C20),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
+        textDirection: _isArabic ? TextDirection.rtl : TextDirection.ltr,
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('كيف تبي تضيف أكل ($category)؟', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+              Text('${t('إضافة وجبة', 'Add Meal')} ($category)', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
               const SizedBox(height: 14),
               ListTile(
                 leading: const CircleAvatar(backgroundColor: Colors.blueAccent, child: Icon(Icons.camera_alt, color: Colors.white)),
-                title: const Text('صوّر الأكل من الكاميرا أو المعرض'),
-                subtitle: const Text('احفظ صورة وجبتك في لحظاتي'),
+                title: Text(t('صوّر الأكل من المعرض', 'Add with Photo')),
                 onTap: () { Navigator.pop(ctx); _addMealWithCameraOrManual(category, withPhoto: true); },
               ),
               ListTile(
                 leading: const CircleAvatar(backgroundColor: Colors.green, child: Icon(Icons.edit_note, color: Colors.white)),
-                title: const Text('إدخال يدوي للسعرات والماكروز'),
-                subtitle: const Text('اكتب اسم الوجبة والسعرات والبروتين والكارب والدهون'),
+                title: Text(t('إدخال يدوي للسعرات والماكروز', 'Manual Entry')),
                 onTap: () { Navigator.pop(ctx); _addMealWithCameraOrManual(category, withPhoto: false); },
               ),
             ],
@@ -1230,29 +1217,29 @@ class _MainShellState extends State<MainShell> {
     showDialog(
       context: context,
       builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
+        textDirection: _isArabic ? TextDirection.rtl : TextDirection.ltr,
         child: AlertDialog(
-          title: Text('تسجيل وجبة ($category)'),
+          title: Text('${t('تسجيل وجبة', 'Log Meal')} ($category)'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextField(controller: nameC, decoration: const InputDecoration(labelText: 'اسم الوجبة (مثلاً: صدر دجاج وأرز)')),
-                TextField(controller: calC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'السعرات الحرارية')),
+                TextField(controller: nameC, decoration: InputDecoration(labelText: t('اسم الوجبة', 'Meal Name'))),
+                TextField(controller: calC, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: t('السعرات', 'Calories'))),
                 Row(
                   children: [
-                    Expanded(child: TextField(controller: protC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'بروتين (g)'))),
+                    Expanded(child: TextField(controller: protC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Protein'))),
                     const SizedBox(width: 6),
-                    Expanded(child: TextField(controller: carbC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'كارب (g)'))),
+                    Expanded(child: TextField(controller: carbC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Carbs'))),
                     const SizedBox(width: 6),
-                    Expanded(child: TextField(controller: fatC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'دهون (g)'))),
+                    Expanded(child: TextField(controller: fatC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Fat'))),
                   ],
                 )
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('إلغاء', 'Cancel'))),
             ElevatedButton(
               onPressed: () {
                 if (nameC.text.isNotEmpty) {
@@ -1272,7 +1259,7 @@ class _MainShellState extends State<MainShell> {
                 }
                 Navigator.pop(ctx);
               },
-              child: const Text('حفظ الوجبة'),
+              child: Text(t('حفظ', 'Save')),
             )
           ],
         ),
@@ -1282,10 +1269,9 @@ class _MainShellState extends State<MainShell> {
   void _showAddExerciseModal({String defaultDay = 'السبت'}) {
     final titleC = TextEditingController();
     final minsC = TextEditingController(text: '45');
-    final setsC = TextEditingController(text: '4 جولات × 12 تكرار');
+    final setsC = TextEditingController(text: '4 × 12');
     String selDay = defaultDay;
     String selType = 'تمارين القوة';
-    String selIntensity = 'متوسط';
     String mediaPath = '';
     bool isVid = false;
 
@@ -1296,36 +1282,36 @@ class _MainShellState extends State<MainShell> {
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModal) => Directionality(
-          textDirection: TextDirection.rtl,
+          textDirection: _isArabic ? TextDirection.rtl : TextDirection.ltr,
           child: Padding(
             padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom + 20, left: 20, right: 20, top: 20),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('إضافة تمرين أو كورس للجدول 💪', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  Text(t('إضافة تمرين أو كورس 💪', 'Add Workout 💪'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     value: selDay,
-                    decoration: const InputDecoration(labelText: 'اليوم في الجدول', border: OutlineInputBorder()),
+                    decoration: InputDecoration(labelText: t('اليوم', 'Day'), border: const OutlineInputBorder()),
                     items: ['السبت', 'الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'].map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(),
                     onChanged: (v) => setModal(() => selDay = v!),
                   ),
                   const SizedBox(height: 10),
-                  TextField(controller: titleC, decoration: const InputDecoration(labelText: 'اسم التمرين (مثلاً: المشي السريع / صدر مستوي)', border: OutlineInputBorder())),
+                  TextField(controller: titleC, decoration: InputDecoration(labelText: t('اسم التمرين', 'Exercise Name'), border: const OutlineInputBorder())),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
                     value: selType,
-                    decoration: const InputDecoration(labelText: 'نوع التمرين', border: OutlineInputBorder()),
+                    decoration: InputDecoration(labelText: t('النوع', 'Type'), border: const OutlineInputBorder()),
                     items: ['المشي', 'الجري', 'تمارين القوة', 'كارديو', 'السباحة', 'اليوغا'].map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
                     onChanged: (v) => setModal(() => selType = v!),
                   ),
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      Expanded(child: TextField(controller: minsC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المدة (دقيقة)', border: OutlineInputBorder()))),
+                      Expanded(child: TextField(controller: minsC, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: t('المدة (دقيقة)', 'Minutes'), border: const OutlineInputBorder()))),
                       const SizedBox(width: 8),
-                      Expanded(child: TextField(controller: setsC, decoration: const InputDecoration(labelText: 'الجولات والتكرارات', border: OutlineInputBorder()))),
+                      Expanded(child: TextField(controller: setsC, decoration: InputDecoration(labelText: t('الجولات والتكرارات', 'Sets & Reps'), border: const OutlineInputBorder()))),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -1338,7 +1324,7 @@ class _MainShellState extends State<MainShell> {
                             if (f != null) setModal(() { mediaPath = f.path; isVid = false; });
                           },
                           icon: const Icon(Icons.image, color: Color(0xFF00E676)),
-                          label: const Text('صورة / متحركة GIF'),
+                          label: const Text('صورة / GIF'),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -1349,12 +1335,12 @@ class _MainShellState extends State<MainShell> {
                             if (f != null) setModal(() { mediaPath = f.path; isVid = true; });
                           },
                           icon: const Icon(Icons.videocam, color: Colors.orangeAccent),
-                          label: const Text('فيديو الحركة'),
+                          label: const Text('فيديو'),
                         ),
                       ),
                     ],
                   ),
-                  if (mediaPath.isNotEmpty) const Padding(padding: EdgeInsets.only(top: 6), child: Text('✅ تم إرفاق ملف التمرين بنجاح', style: TextStyle(color: Color(0xFF00E676)))),
+                  if (mediaPath.isNotEmpty) const Padding(padding: EdgeInsets.only(top: 6), child: Text('✅ تم إرفاق الملف', style: TextStyle(color: Color(0xFF00E676)))),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black, minimumSize: const Size(double.infinity, 48)),
@@ -1366,7 +1352,7 @@ class _MainShellState extends State<MainShell> {
                             day: selDay,
                             title: titleC.text,
                             type: selType,
-                            intensity: selIntensity,
+                            intensity: 'متوسط',
                             minutes: m,
                             burnedCal: m * 6,
                             setsReps: setsC.text,
@@ -1378,7 +1364,7 @@ class _MainShellState extends State<MainShell> {
                         Navigator.pop(ctx);
                       }
                     },
-                    child: const Text('حفظ التمرين', style: TextStyle(fontWeight: FontWeight.bold)),
+                    child: Text(t('حفظ التمرين', 'Save Workout'), style: const TextStyle(fontWeight: FontWeight.bold)),
                   ),
                 ],
               ),
@@ -1388,6 +1374,7 @@ class _MainShellState extends State<MainShell> {
       ),
     );
   }
+
   void _showAddWaterSheet() {
     showModalBottomSheet(
       context: context,
@@ -1400,7 +1387,7 @@ class _MainShellState extends State<MainShell> {
           children: [
             const Icon(Icons.water_drop, color: Colors.lightBlueAccent, size: 42),
             const SizedBox(height: 8),
-            const Text('إضافة ماء 💧', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(t('إضافة ماء 💧', 'Add Water 💧'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -1411,7 +1398,7 @@ class _MainShellState extends State<MainShell> {
                   _saveAll();
                   Navigator.pop(ctx);
                 },
-                child: Text('+ ${amt.toStringAsFixed(2)} لتر'),
+                child: Text('+ ${amt.toStringAsFixed(2)} L'),
               )).toList(),
             ),
           ],
@@ -1424,33 +1411,29 @@ class _MainShellState extends State<MainShell> {
     final wC = TextEditingController(text: '$_currentWeight');
     showDialog(
       context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: const Text('تسجيل الوزن الحالي (كج)'),
-          content: TextField(controller: wC, keyboardType: TextInputType.number),
-          actions: [
-            ElevatedButton(
-              onPressed: () {
-                final nw = double.tryParse(wC.text);
-                if (nw != null && nw > 0) {
-                  setState(() {
-                    _currentWeight = nw;
-                    _weightHistory.add({'date': 'قياس جديد', 'weight': nw});
-                  });
-                  _saveAll();
-                }
-                Navigator.pop(ctx);
-              },
-              child: const Text('حفظ'),
-            )
-          ],
-        ),
+      builder: (ctx) => AlertDialog(
+        title: Text(t('تسجيل الوزن (كج)', 'Log Weight (kg)')),
+        content: TextField(controller: wC, keyboardType: TextInputType.number),
+        actions: [
+          ElevatedButton(
+            onPressed: () {
+              final nw = double.tryParse(wC.text);
+              if (nw != null && nw > 0) {
+                setState(() {
+                  _currentWeight = nw;
+                  _weightHistory.add({'date': 'قياس جديد', 'weight': nw});
+                });
+                _saveAll();
+              }
+              Navigator.pop(ctx);
+            },
+            child: Text(t('حفظ', 'Save')),
+          )
+        ],
       ),
     );
   }
 }
-
 class _MacroFlipCard extends StatefulWidget {
   final String title;
   final int remaining;
@@ -1458,8 +1441,9 @@ class _MacroFlipCard extends StatefulWidget {
   final int target;
   final String icon;
   final Color color;
+  final bool isArabic;
 
-  const _MacroFlipCard({required this.title, required this.remaining, required this.consumed, required this.target, required this.icon, required this.color});
+  const _MacroFlipCard({required this.title, required this.remaining, required this.consumed, required this.target, required this.icon, required this.color, required this.isArabic});
 
   @override
   State<_MacroFlipCard> createState() => _MacroFlipCardState();
@@ -1480,9 +1464,9 @@ class _MacroFlipCardState extends State<_MacroFlipCard> {
             ? Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('المستهلك: ${widget.consumed}g', style: TextStyle(fontSize: 12, color: widget.color, fontWeight: FontWeight.bold)),
+                  Text('${widget.isArabic ? 'المستهلك' : 'Used'}: ${widget.consumed}g', style: TextStyle(fontSize: 12, color: widget.color, fontWeight: FontWeight.bold)),
                   const Divider(color: Colors.white12, height: 12),
-                  Text('الهدف: ${widget.target}g', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                  Text('${widget.isArabic ? 'الهدف' : 'Goal'}: ${widget.target}g', style: const TextStyle(fontSize: 12, color: Colors.grey)),
                 ],
               )
             : Column(
@@ -1495,6 +1479,125 @@ class _MacroFlipCardState extends State<_MacroFlipCard> {
                   Text(widget.title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: Colors.grey, height: 1.2)),
                 ],
               ),
+      ),
+    );
+  }
+}
+
+class SmartCoachBanner extends StatelessWidget {
+  final bool isArabic;
+  final int remainingCal;
+  final int remainingProtein;
+  final double waterLiters;
+  final int completedWorkouts;
+  final int totalMeals;
+
+  const SmartCoachBanner({super.key, required this.isArabic, required this.remainingCal, required this.remainingProtein, required this.waterLiters, required this.completedWorkouts, required this.totalMeals});
+
+  @override
+  Widget build(BuildContext context) {
+    int xp = (completedWorkouts * 50) + (totalMeals * 20) + (waterLiters * 30).round();
+    int level = (xp ~/ 100) + 1;
+    double levelProgress = (xp % 100) / 100.0;
+    String rank = isArabic
+        ? (level == 1 ? 'مبتدئ طموح 🌱' : (level == 2 ? 'متحمس نشيط ⚡' : (level == 3 ? 'محارب اللياقة 🔥' : 'أسطورة الرياضة 👑')))
+        : (level == 1 ? 'Beginner 🌱' : (level == 2 ? 'Active ⚡' : (level == 3 ? 'Warrior 🔥' : 'Legend 👑')));
+
+    String tip = isArabic
+        ? (waterLiters < 1.0 ? '💧 جسمك يحتاج ترطيب! اشرب كوبين ماء الآن لرفع الحرق.' : (remainingProtein > 40 ? '🥩 باقي لك ${remainingProtein}g بروتين، ركز على البيض أو الدجاج.' : '🌟 أداء رائع اليوم! استمر على هذا الالتزام 💪'))
+        : (waterLiters < 1.0 ? '💧 Drink more water now to boost metabolism.' : (remainingProtein > 40 ? '🥩 ${remainingProtein}g protein left today.' : '🌟 Great discipline today! Keep going 💪'));
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [const Color(0xFF1A1C20), const Color(0xFF00E676).withOpacity(0.12)]),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFF00E676).withOpacity(0.35)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(color: const Color(0xFF00E676), borderRadius: BorderRadius.circular(10)),
+                child: Text('Lv.$level • $xp XP', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 11)),
+              ),
+              Text(rank, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF00E676))),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(value: levelProgress, minHeight: 5, backgroundColor: Colors.white12, color: const Color(0xFF00E676))),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(child: Text(tip, style: const TextStyle(fontSize: 12, color: Colors.white70))),
+              const SizedBox(width: 8),
+              const CircleAvatar(radius: 16, backgroundColor: Color(0xFF252830), child: Text('🧠', style: TextStyle(fontSize: 16))),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+class RestTimerModal extends StatefulWidget {
+  final String exerciseName;
+  final bool isArabic;
+  const RestTimerModal({super.key, required this.exerciseName, required this.isArabic});
+
+  @override
+  State<RestTimerModal> createState() => _RestTimerModalState();
+}
+
+class _RestTimerModalState extends State<RestTimerModal> {
+  int _seconds = 60;
+  int _total = 60;
+  bool _running = false;
+
+  void _startTimer(int sec) async {
+    setState(() { _seconds = sec; _total = sec; _running = true; });
+    while (_running && _seconds > 0 && mounted) {
+      await Future.delayed(const Duration(seconds: 1));
+      if (_running && mounted) setState(() => _seconds--);
+    }
+    if (_seconds == 0 && mounted) setState(() => _running = false);
+  }
+
+  @override
+  void dispose() { _running = false; super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('${widget.isArabic ? 'مؤقت الراحة' : 'Rest Timer'}: ${widget.exerciseName} ⏱️', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 20),
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              SizedBox(
+                width: 130,
+                height: 130,
+                child: CircularProgressIndicator(value: _total == 0 ? 0 : _seconds / _total, strokeWidth: 10, backgroundColor: Colors.white12, color: _seconds <= 10 ? Colors.redAccent : const Color(0xFF00E676)),
+              ),
+              Text('$_seconds s', style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [30, 60, 90, 120].map((s) => ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF252830), foregroundColor: const Color(0xFF00E676)),
+              onPressed: () => _startTimer(s),
+              child: Text('$s s'),
+            )).toList(),
+          ),
+        ],
       ),
     );
   }
