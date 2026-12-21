@@ -1589,7 +1589,8 @@ class SmartCoachBanner extends StatelessWidget {
       ),
     );
   }
-
+}
+ 
  class RestTimerModal extends StatefulWidget {
   final String exerciseName;
   final bool isArabic;
