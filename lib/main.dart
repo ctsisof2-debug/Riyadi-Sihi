@@ -1826,8 +1826,16 @@ class SmartNutritionEngine {
     if (description.trim().isNotEmpty) {
       try {
         final prompt = 'Calculate exact calories, protein, carbs, fat in grams for: "$description". Reply ONLY valid JSON: {"name":"$description","calories":100,"protein":10,"carbs":15,"fat":3}';
-        final uri = Uri.https('text' '.pollinations.ai', '/$prompt');
-        final res = await http.get(uri).timeout(const Duration(seconds: 10));
+                final uri = Uri.https('text' '.pollinations.ai', '/');
+        final res = await http.post(
+          uri,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'messages': [{'role': 'user', 'content': prompt}],
+            'model': 'openai'
+          }),
+        ).timeout(const Duration(seconds: 12));
+
         if (res.statusCode == 200) {
           String raw = res.body.trim();
           final start = raw.indexOf('{');
@@ -1956,8 +1964,16 @@ class _AIChatSheetState extends State<AIChatSheet> {
     String reply = '';
     try {
       final prompt = 'أنت مساعد ذكي داخل تطبيق (برنامج رياضي صحي) من تصميم م. هيثم طاهر حبيب. بيانات المستخدم: ${widget.userContext}. أجب بالعربية بأسلوب ودود ومفيد على: $text';
-      final uri = Uri.https('text' '.pollinations.ai', '/$prompt');
-      final res = await http.get(uri).timeout(const Duration(seconds: 12));
+            final uri = Uri.https('text' '.pollinations.ai', '/');
+      final res = await http.post(
+        uri,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'messages': [{'role': 'user', 'content': prompt}],
+          'model': 'openai'
+        }),
+      ).timeout(const Duration(seconds: 15));
+
       if (res.statusCode == 200 && res.body.trim().isNotEmpty) {
         reply = res.body.trim();
       }
