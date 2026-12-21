@@ -1843,8 +1843,10 @@ class SmartNutritionEngine {
           }),
         ).timeout(const Duration(seconds: 12));
 
+      
         if (res.statusCode == 200) {
-          String raw = res.body.trim();
+    String raw = utf8.decode(res.bodyBytes).trim();
+
           final start = raw.indexOf('{');
           final end = raw.lastIndexOf('}');
           if (start != -1 && end != -1) {
@@ -1917,9 +1919,10 @@ class _AIChatSheetState extends State<AIChatSheet> {
         }),
       ).timeout(const Duration(seconds: 15));
 
-      if (res.statusCode == 200 && res.body.trim().isNotEmpty) {
-        reply = res.body.trim();
+            if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
+        reply = utf8.decode(res.bodyBytes).trim();
       }
+
     } catch (e) {
       reply = 'تعذر الاتصال بالخادم حالياً، تأكد من جودة الإنترنت وحاول مرة أخرى.';
     }
