@@ -1541,8 +1541,8 @@ class SmartCoachBanner extends StatelessWidget {
       ),
     );
   }
-}
-class RestTimerModal extends StatefulWidget {
+
+ class RestTimerModal extends StatefulWidget {
   final String exerciseName;
   final bool isArabic;
   const RestTimerModal({super.key, required this.exerciseName, required this.isArabic});
@@ -1552,52 +1552,191 @@ class RestTimerModal extends StatefulWidget {
 }
 
 class _RestTimerModalState extends State<RestTimerModal> {
-  int _seconds = 60;
-  int _total = 60;
+  bool _isWorkoutMode = true;
+  int _elapsedSeconds = 0;
+  int _targetSeconds = 60;
+  int _restSeconds = 60;
   bool _running = false;
+  final _customMinCtrl = TextEditingController();
 
-  void _startTimer(int sec) async {
-    setState(() { _seconds = sec; _total = sec; _running = true; });
-    while (_running && _seconds > 0 && mounted) {
+  void _startStopwatch() async {
+    if (_running) return;
+    setState(() => _running = true);
+    while (_running && mounted) {
       await Future.delayed(const Duration(seconds: 1));
-      if (_running && mounted) setState(() => _seconds--);
+      if (_running && mounted) {
+        setState(() {
+          if (_isWorkoutMode) {
+            _elapsedSeconds++;
+            if (_targetSeconds > 0 && _elapsedSeconds >= _targetSeconds) {
+              _running = false;
+            }
+          } else {
+            if (_restSeconds > 0) {
+              _restSeconds--;
+            } else {
+              _running = false;
+            }
+          }
+        });
+      }
     }
-    if (_seconds == 0 && mounted) setState(() => _running = false);
+  }
+
+  String _formatTime(int totalSec) {
+    int mins = totalSec ~/ 60;
+    int secs = totalSec % 60;
+    return '${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
   }
 
   @override
-  void dispose() { _running = false; super.dispose(); }
-
-  @override
+  void dispose() {
+    _running = false;
+    _customMinCtrl.dispose();
+    super.dispose();
+  }
+   @override
   Widget build(BuildContext context) {
+    bool isDone = _isWorkoutMode && _targetSeconds > 0 && _elapsedSeconds >= _targetSeconds;
+    double progress = _isWorkoutMode
+        ? (_targetSeconds == 0 ? 0 : (_elapsedSeconds / _targetSeconds).clamp(0.0, 1.0))
+        : (_restSeconds / 60.0).clamp(0.0, 1.0);
+
     return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text('${widget.isArabic ? 'مؤقت الراحة' : 'Rest Timer'}: ${widget.exerciseName} ⏱️', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 20),
-          Stack(
-            alignment: Alignment.center,
-            children: [
-              SizedBox(
-                width: 130,
-                height: 130,
-                child: CircularProgressIndicator(value: _total == 0 ? 0 : _seconds / _total, strokeWidth: 10, backgroundColor: Colors.white12, color: _seconds <= 10 ? Colors.redAccent : const Color(0xFF00E676)),
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom + 20, left: 20, right: 20, top: 20),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(widget.exerciseName, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: ChoiceChip(
+                    label: Center(child: Text(widget.isArabic ? 'مؤقت التمرين (تصاعدي) ⏱️' : 'Workout Stopwatch ⏱️')),
+                    selected: _isWorkoutMode,
+                    selectedColor: const Color(0xFF00E676),
+                    labelStyle: TextStyle(color: _isWorkoutMode ? Colors.black : Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                    onSelected: (_) => setState(() { _running = false; _isWorkoutMode = true; }),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ChoiceChip(
+                    label: Center(child: Text(widget.isArabic ? 'مؤقت الراحة ❄️' : 'Rest Timer ❄️')),
+                    selected: !_isWorkoutMode,
+                    selectedColor: Colors.amber,
+                    labelStyle: TextStyle(color: !_isWorkoutMode ? Colors.black : Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                    onSelected: (_) => setState(() { _running = false; _isWorkoutMode = false; }),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Stack(
+              alignment: Alignment.center,
+              children: [
+                SizedBox(
+                  width: 145,
+                  height: 145,
+                  child: CircularProgressIndicator(
+                    value: progress,
+                    strokeWidth: 10,
+                    backgroundColor: Colors.white12,
+                    color: isDone ? const Color(0xFF00E676) : (_isWorkoutMode ? Colors.blueAccent : Colors.amber),
+                  ),
+                ),
+                Column(
+                  children: [
+                    Text(
+                      _isWorkoutMode ? _formatTime(_elapsedSeconds) : _formatTime(_restSeconds),
+                      style: const TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+                    ),
+                    if (_isWorkoutMode)
+                      Text(
+                        '${widget.isArabic ? 'الهدف' : 'Goal'}: ${_formatTime(_targetSeconds)}',
+                        style: const TextStyle(color: Colors.grey, fontSize: 12),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+            if (isDone)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  widget.isArabic ? '🎉 بطل! وصلت للوقت المطلوب للتمرين!' : '🎉 Target Time Reached!',
+                  style: const TextStyle(color: Color(0xFF00E676), fontWeight: FontWeight.bold),
+                ),
               ),
-              Text('$_seconds s', style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 18),
+            if (_isWorkoutMode) ...[
+              Wrap(
+                spacing: 8,
+                children: [1, 3, 15, 30].map((mins) => ActionChip(
+                  backgroundColor: const Color(0xFF252830),
+                  label: Text('$mins ${widget.isArabic ? 'دقيقة' : 'min'}', style: const TextStyle(color: Color(0xFF00E676))),
+                  onPressed: () => setState(() { _running = false; _elapsedSeconds = 0; _targetSeconds = mins * 60; }),
+                )).toList(),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _customMinCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        labelText: widget.isArabic ? 'حدد وقت مطلوب (بالدقائق)' : 'Custom target (mins)',
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF252830), foregroundColor: Colors.white),
+                    onPressed: () {
+                      final m = int.tryParse(_customMinCtrl.text) ?? 0;
+                      if (m > 0) setState(() { _running = false; _elapsedSeconds = 0; _targetSeconds = m * 60; });
+                    },
+                    child: Text(widget.isArabic ? 'ضبط' : 'Set'),
+                  ),
+                ],
+              ),
+            ] else ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [30, 60, 90].map((s) => ElevatedButton(
+                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF252830), foregroundColor: Colors.amber),
+                  onPressed: () => setState(() { _running = false; _restSeconds = s; }),
+                  child: Text('$s s'),
+                )).toList(),
+              ),
             ],
-          ),
-          const SizedBox(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [30, 60, 90, 120].map((s) => ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF252830), foregroundColor: const Color(0xFF00E676)),
-              onPressed: () => _startTimer(s),
-              child: Text('$s s'),
-            )).toList(),
-          ),
-        ],
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00E676), foregroundColor: Colors.black, minimumSize: const Size(0, 46)),
+                    onPressed: _running ? () => setState(() => _running = false) : _startStopwatch,
+                    icon: Icon(_running ? Icons.pause : Icons.play_arrow),
+                    label: Text(_running ? (widget.isArabic ? 'إيقاف' : 'Pause') : (widget.isArabic ? 'ابدأ العد' : 'Start'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46)),
+                  onPressed: () => setState(() { _running = false; _elapsedSeconds = 0; _restSeconds = 60; }),
+                  icon: const Icon(Icons.refresh, color: Colors.redAccent),
+                  label: Text(widget.isArabic ? 'تصفير' : 'Reset', style: const TextStyle(color: Colors.redAccent)),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
