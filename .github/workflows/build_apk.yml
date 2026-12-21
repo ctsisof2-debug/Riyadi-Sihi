@@ -17,7 +17,7 @@ jobs:
       - name: Create Android Project & Add Internet Permission
         run: |
           if [ ! -d "android" ]; then
-            flutter create --org com.haitham.riyadi .
+            flutter create --org com.haitham.riyadi --project-name riyadi_sihi .
           fi
           sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
       - name: Set Arabic App Name
