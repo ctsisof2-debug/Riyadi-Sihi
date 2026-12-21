@@ -1824,11 +1824,9 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
 
  class SmartNutritionEngine {
   static Future<Map<String, dynamic>> analyzeFood({required String description, String? imagePath}) async {
-    final prefs = await SharedPreferences.getInstance();
-        const p1 = 'AQ.Ab8RN6Ljr0yLbPcIKz';
-    const p2 = 'OF0-0JR57ocQiDmrPdGN3Yzy_TqdlsRA';
-    final saved = prefs.getString('gemini_api_key') ?? '';
-    final apiKey = saved.isNotEmpty ? saved : '$p1$p2';
+   const p1 = 'ضع_هنا_النصف_الأول_من_مفتاحك_الثاني';
+    const p2 = 'ضع_هنا_النصف_الثاني_من_مفتاحك_الثاني';
+    final apiKey = '$p1$p2';
 
     if (apiKey.isNotEmpty) {
       try {
@@ -1998,52 +1996,47 @@ class _AIChatSheetState extends State<AIChatSheet> {
       _loading = true;
     });
 
-    final p = await SharedPreferences.getInstance();
-        const p1 = 'AQ.Ab8RN6Ljr0yLbPcIKz';
-    const p2 = 'OF0-0JR57ocQiDmrPdGN3Yzy_TqdlsRA';
-    final saved = p.getString('gemini_api_key') ?? '';
-    final apiKey = saved.isNotEmpty ? saved : '$p1$p2';
+        const p1 = 'ضع_هنا_النصف_الأول_من_مفتاحك_الثاني';
+    const p2 = 'ضع_هنا_النصف_الثاني_من_مفتاحك_الثاني';
+    final apiKey = '$p1$p2';
 
     String reply = '';
-    if (apiKey.isEmpty) {
-      reply = widget.isArabic
-          ? 'لتفعيل المحادثة الحية، اضغط على أيقونة المفتاح 🔑 بالأعلى وضع مفتاح Google Gemini API المجاني.'
-          : 'Please tap the key icon above to add your free Gemini API key.';
-    } else {
-      try {
-        final systemPrompt = 'أنت مساعد ذكي داخل تطبيق (برنامج رياضي صحي) من تصميم وتطوير م. هيثم طاهر حبيب. التطبيق يحتوي على: الشاشة الرئيسية (السعرات والماكروز والمدرب الذكي)، لحظاتي (تصوير الوجبات)، خططي (جدول التمارين الأسبوعي والمؤقت التصاعدي ومؤقت الراحة)، التحليلات (BMI والوزن)، والإعدادات (حاسبة السعرات الدقيقة). بيانات المستخدم الحالية: ${widget.userContext}. أجب عن أي سؤال يطرحه المستخدم سواء كان عاماً أو رياضياً أو غذائياً بأسلوب ودود ومفيد.';
-               final uri1 = Uri.https('generativelanguage' '.googleapis.com', '/v1beta/models/gemini-2.5-flash:generateContent');
-        final uri2 = Uri.https('aiplatform' '.googleapis.com', '/v1/publishers/google/models/gemini-2.5-flash:generateContent', {'key': apiKey});
-        final bodyStr = jsonEncode({
-          'contents': [
-            {'parts': [{'text': '$systemPrompt\n\nسؤال المستخدم: $text'}]}
-          ]
-        });
+    try {
+      final systemPrompt = 'أنت مساعد ذكي داخل تطبيق (برنامج رياضي صحي) من تصميم وتطوير م. هيثم طاهر حبيب. بيانات المستخدم الحالية: ${widget.userContext}. أجب عن أي سؤال يطرحه المستخدم سواء كان عاماً أو رياضياً أو غذائياً بأسلوب ودود ومفيد.';
+      final uri1 = Uri.https('generativelanguage' '.googleapis.com', '/v1beta/models/gemini-2.5-flash:generateContent');
+      final uri2 = Uri.https('aiplatform' '.googleapis.com', '/v1beta1/publishers/google/models/gemini-2.5-flash:generateContent', {'key': apiKey});
+      final bodyStr = jsonEncode({
+        'contents': [
+          {'parts': [{'text': '$systemPrompt\n\nسؤال المستخدم: $text'}]}
+        ]
+      });
 
-        var res = await http.post(
-          uri1,
-          headers: {'Content-Type': 'application/json', 'x-goog-api-key': apiKey},
+      var res = await http.post(
+        uri1,
+        headers: {'Content-Type': 'application/json', 'x-goog-api-key': apiKey},
+        body: bodyStr,
+      ).timeout(const Duration(seconds: 10));
+
+      if (res.statusCode != 200) {
+        res = await http.post(
+          uri2,
+          headers: {'Content-Type': 'application/json'},
           body: bodyStr,
-        );
-
-        if (res.statusCode != 200) {
-          res = await http.post(
-            uri2,
-            headers: {'Content-Type': 'application/json'},
-            body: bodyStr,
-          );
-        }
-
-        if (res.statusCode == 200) {
-          final data = jsonDecode(res.body);
-          reply = data['candidates'][0]['content']['parts'][0]['text'];
-        } else {
-          reply = 'تأكد من صحة مفتاح API أو اتصال الإنترنت.';
-        }
-      } catch (_) {
-        reply = 'تعذر الاتصال بالإنترنت حالياً، يمكنك استخدام حاسبة التغذية بدون نت.';
+        ).timeout(const Duration(seconds: 10));
       }
+
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body);
+        reply = data['candidates'][0]['content']['parts'][0]['text'];
+      }
+    } catch (_) {}
+
+    if (reply.isEmpty) {
+      reply = widget.isArabic
+          ? '🤖 (الوضع المحلي): بناءً على ملفك (${widget.userContext})، أنصحك بالالتزام بحصة البروتين اليومية وشرب 3 لتر ماء. وعند توفر اتصال مستقر سأجيبك عن أي سؤال عام!'
+          : 'Offline Coach: Based on your profile (${widget.userContext}), hit your daily protein goal and stay hydrated.';
     }
+
 
     if (mounted) {
       setState(() {
