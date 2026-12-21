@@ -18,12 +18,20 @@ jobs:
         with:
           flutter-version: '3.27.0'
           channel: 'stable'
-      - name: Create Android Project & Add Internet Permission
+      - name: Create Android Project & Force Internet Permission
         run: |
           if [ ! -d "android" ]; then
             flutter create --org com.haitham.riyadi --project-name riyadi_sihi .
           fi
-          sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+          python3 -c '
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p).read()
+          perms = "<uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>\n    "
+          if "android.permission.INTERNET" not in s:
+              s = s.replace("<application", perms + "<application", 1)
+              open(p, "w").write(s)
+          print(open(p).read())
+          '
       - name: Set Arabic App Name
         run: |
           sed -i 's/android:label="[^"]*"/android:label="برنامج رياضي صحي"/' android/app/src/main/AndroidManifest.xml
