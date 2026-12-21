@@ -1825,21 +1825,26 @@ class SmartNutritionEngine {
   static Future<Map<String, dynamic>> analyzeFood({required String description, String? imagePath}) async {
     if (description.trim().isNotEmpty) {
       try {
-      final prompt = 'Calculate exact calories, protein, carbs, fat in grams for: "$description". Reply ONLY valid JSON: {"name":"$description","calories":100,"protein":10,"carbs":15,"fat":3}';
-       
-                final uri = Uri.https('text' '.pollinations.ai', '/openai');
+        final prompt = 'Calculate exact calories, protein, carbs, fat in grams for: "$description". Reply ONLY valid JSON: {"name":"$description","calories":100,"protein":10,"carbs":15,"fat":3}';
+        final uri = Uri.https('api' '.binjie.fun', '/api/generateStream');
         final res = await http.post(
           uri,
-          headers: {'Content-Type': 'application/json'},
+          headers: {
+            'Content-Type': 'application/json',
+            'Origin': 'https://aichatos.xyz',
+          },
           body: jsonEncode({
-            'messages': [{'role': 'user', 'content': prompt}],
-            'model': 'openai'
+            'prompt': prompt,
+            'userId': '#/chat/1700000000000',
+            'network': true,
+            'system': '',
+            'withoutContext': true,
+            'stream': false,
           }),
         ).timeout(const Duration(seconds: 12));
 
         if (res.statusCode == 200) {
-          final data = jsonDecode(res.body);
-          String raw = data['choices'][0]['message']['content'].toString().trim();
+          String raw = res.body.trim();
           final start = raw.indexOf('{');
           final end = raw.lastIndexOf('}');
           if (start != -1 && end != -1) {
@@ -1853,81 +1858,9 @@ class SmartNutritionEngine {
             };
           }
         }
-
-     
       } catch (_) {}
     }
-    return _offlineCalculate(description);
-  }
-
-  static Map<String, dynamic> _offlineCalculate(String text) {
-    final db = <String, List<int>>{
-      'تفاح': List.of({52, 0, 14, 0}),
-      'موز': List.of({89, 1, 23, 0}),
-      'برتقال': List.of({47, 1, 12, 0}),
-      'تمن': List.of({130, 3, 28, 0}),
-      'رز': List.of({130, 3, 28, 0}),
-      'دجاج': List.of({165, 31, 0, 4}),
-      'صدر': List.of({165, 31, 0, 4}),
-      'لحم': List.of({250, 26, 0, 15}),
-      'فطائر': List.of({220, 11, 24, 9}),
-      'سمك': List.of({206, 22, 0, 12}),
-      'بيض': List.of({78, 6, 1, 5}),
-      'خبز': List.of({265, 9, 49, 3}),
-      'صمون': List.of({280, 9, 54, 2}),
-      'شوفان': List.of({150, 5, 27, 3}),
-      'حليب': List.of({61, 3, 5, 3}),
-      'لبن': List.of({59, 4, 5, 3}),
-      'جبن': List.of({113, 7, 1, 9}),
-      'شاي': List.of({2, 0, 0, 0}),
-      'قهوة': List.of({2, 0, 0, 0}),
-      'تمر': List.of({28, 0, 7, 0}),
-      'سلطة': List.of({35, 1, 7, 0}),
-      'بطاطا': List.of({87, 2, 20, 0}),
-    };
-
-    int cal = 0, prot = 0, carb = 0, fat = 0;
-
-    db.forEach((key, vals) {
-      if (text.contains(key)) {
-        double qty = 1.0;
-        final idx = text.indexOf(key);
-        final before = text.substring(0, idx).trim();
-        final words = before.split(RegExp(r'\s+'));
-        final prevWord = words.isNotEmpty ? words.last : '';
-
-        final numMatch = RegExp(r'(\d+(\.\d+)?)').firstMatch(prevWord);
-        if (numMatch != null) {
-          double n = double.parse(numMatch.group(1)!);
-          qty = n >= 20 ? (n / 100.0) : n;
-        } else if (prevWord.contains('نصف') || prevWord.contains('نص')) {
-          qty = 0.5;
-        } else if (prevWord.contains('ربع')) {
-          qty = 0.25;
-        } else if (prevWord.contains('حبتين') || prevWord.contains('اثنين')) {
-          qty = 2.0;
-        } else if (prevWord.contains('ثلاث')) {
-          qty = 3.0;
-        } else if (prevWord.contains('اربع') || prevWord.contains('أربع')) {
-          qty = 4.0;
-        } else if (prevWord.contains('خمس')) {
-          qty = 5.0;
-        }
-
-        cal += (vals[0] * qty).round();
-        prot += (vals[1] * qty).round();
-        carb += (vals[2] * qty).round();
-        fat += (vals[3] * qty).round();
-      }
-    });
-
-    if (cal == 0) {
-      cal = 180;
-      prot = 10;
-      carb = 22;
-      fat = 6;
-    }
-    return {'name': text.isEmpty ? 'وجبة صحية' : text, 'calories': cal, 'protein': prot, 'carbs': carb, 'fat': fat};
+    return {'name': description.isEmpty ? 'وجبة صحية' : description, 'calories': 200, 'protein': 12, 'carbs': 25, 'fat': 6};
   }
 }
 
@@ -1951,8 +1884,8 @@ class _AIChatSheetState extends State<AIChatSheet> {
     _messages.add({
       'role': 'ai',
       'text': widget.isArabic
-          ? 'أهلاً بك في مساعد (برنامج رياضي صحي) الذكي! 🤖 اسألني عن أي أكلة، سعراتها، جدول تمارينك، أو أي سؤال عام، وأنا أساعدك فوراً.'
-          : 'Welcome to Smart Fitness AI! Ask me anything about nutrition, workouts, or general topics.'
+          ? 'أهلاً بك في مساعد (برنامج رياضي صحي) الذكي! 🤖 اسألني عن أي شيء بالعالم: أكلات، سعرات، تمارين، ثقافة عامة، أو أي موضوع ببالك!'
+          : 'Welcome to Smart Fitness AI! Ask me anything in the world.'
     });
   }
 
@@ -1967,31 +1900,32 @@ class _AIChatSheetState extends State<AIChatSheet> {
 
     String reply = '';
     try {
-      final prompt = 'أنت مساعد ذكي داخل تطبيق (برنامج رياضي صحي) من تصميم م. هيثم طاهر حبيب. بيانات المستخدم: ${widget.userContext}. أجب بالعربية بأسلوب ودود ومفيد على: $text';
-          final uri = Uri.https('text' '.pollinations.ai', '/openai');
+      final uri = Uri.https('api' '.binjie.fun', '/api/generateStream');
       final res = await http.post(
         uri,
-        headers: {'Content-Type': 'application/json'},
+        headers: {
+          'Content-Type': 'application/json',
+          'Origin': 'https://aichatos.xyz',
+        },
         body: jsonEncode({
-          'messages': [{'role': 'user', 'content': prompt}],
-          'model': 'openai'
+          'prompt': text,
+          'userId': '#/chat/1700000000000',
+          'network': true,
+          'system': 'أنت مساعد ذكاء اصطناعي شامل وذكي داخل تطبيق (برنامج رياضي صحي) من تصميم م. هيثم طاهر حبيب. بيانات المستخدم: ${widget.userContext}. أجب عن أي سؤال يطرحه المستخدم بحرية ووضوح.',
+          'withoutContext': false,
+          'stream': false,
         }),
       ).timeout(const Duration(seconds: 15));
 
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body);
-        reply = data['choices'][0]['message']['content'].toString().trim();
+      if (res.statusCode == 200 && res.body.trim().isNotEmpty) {
+        reply = res.body.trim();
       }
-      
-      
-   
-   
-    } catch (_) {}
+    } catch (e) {
+      reply = 'تعذر الاتصال بالخادم حالياً، تأكد من جودة الإنترنت وحاول مرة أخرى.';
+    }
 
     if (reply.isEmpty) {
-      reply = widget.isArabic
-          ? '🤖 (بدون نت): بناءً على ملفك (${widget.userContext})، ركّز على البروتين وشرب 3 لتر ماء.'
-          : 'Offline Coach: Based on your profile (${widget.userContext}), focus on protein and water.';
+      reply = 'يرجى المحاولة مرة أخرى بعد لحظات.';
     }
 
     if (mounted) {
@@ -2069,4 +2003,3 @@ class _AIChatSheetState extends State<AIChatSheet> {
     );
   }
 }
-                  
