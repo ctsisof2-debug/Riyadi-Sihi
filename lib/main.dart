@@ -1825,8 +1825,9 @@ class SmartNutritionEngine {
   static Future<Map<String, dynamic>> analyzeFood({required String description, String? imagePath}) async {
     if (description.trim().isNotEmpty) {
       try {
-        final prompt = 'Calculate exact calories, protein, carbs, fat in grams for: "$description". Reply ONLY valid JSON: {"name":"$description","calories":100,"protein":10,"carbs":15,"fat":3}';
-                final uri = Uri.https('text' '.pollinations.ai', '/');
+      final prompt = 'Calculate exact calories, protein, carbs, fat in grams for: "$description". Reply ONLY valid JSON: {"name":"$description","calories":100,"protein":10,"carbs":15,"fat":3}';
+       
+                final uri = Uri.https('text' '.pollinations.ai', '/openai');
         final res = await http.post(
           uri,
           headers: {'Content-Type': 'application/json'},
@@ -1837,7 +1838,8 @@ class SmartNutritionEngine {
         ).timeout(const Duration(seconds: 12));
 
         if (res.statusCode == 200) {
-          String raw = res.body.trim();
+          final data = jsonDecode(res.body);
+          String raw = data['choices'][0]['message']['content'].toString().trim();
           final start = raw.indexOf('{');
           final end = raw.lastIndexOf('}');
           if (start != -1 && end != -1) {
@@ -1851,6 +1853,8 @@ class SmartNutritionEngine {
             };
           }
         }
+
+     
       } catch (_) {}
     }
     return _offlineCalculate(description);
@@ -1964,7 +1968,7 @@ class _AIChatSheetState extends State<AIChatSheet> {
     String reply = '';
     try {
       final prompt = 'أنت مساعد ذكي داخل تطبيق (برنامج رياضي صحي) من تصميم م. هيثم طاهر حبيب. بيانات المستخدم: ${widget.userContext}. أجب بالعربية بأسلوب ودود ومفيد على: $text';
-            final uri = Uri.https('text' '.pollinations.ai', '/');
+          final uri = Uri.https('text' '.pollinations.ai', '/openai');
       final res = await http.post(
         uri,
         headers: {'Content-Type': 'application/json'},
@@ -1974,9 +1978,14 @@ class _AIChatSheetState extends State<AIChatSheet> {
         }),
       ).timeout(const Duration(seconds: 15));
 
-      if (res.statusCode == 200 && res.body.trim().isNotEmpty) {
-        reply = res.body.trim();
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body);
+        reply = data['choices'][0]['message']['content'].toString().trim();
       }
+      
+      
+   
+   
     } catch (_) {}
 
     if (reply.isEmpty) {
