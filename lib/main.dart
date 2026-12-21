@@ -1740,7 +1740,6 @@ class _RestTimerModalState extends State<RestTimerModal> {
       ),
     );
   }
-}
 
 class _InlineVideoPlayer extends StatefulWidget {
   final String path;
