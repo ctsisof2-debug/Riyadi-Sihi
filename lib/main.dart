@@ -5,7 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 import 'package:share_plus/share_plus.dart';
-
+import 'package:http/http.dart' as http;
 void main() => runApp(const RiyadiSihiProApp());
 
 class RiyadiSihiProApp extends StatelessWidget {
@@ -255,6 +255,20 @@ class _MainShellState extends State<MainShell> {
           title: Text(t('برنامج رياضي صحي', 'Healthy Fitness App'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
           centerTitle: true,
           actions: [
+                        IconButton(
+              icon: const Icon(Icons.smart_toy_rounded, color: Color(0xFF00E676)),
+              onPressed: () => showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                backgroundColor: const Color(0xFF1A1C20),
+                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+                builder: (_) => AIChatSheet(
+                  isArabic: _isArabic,
+                  userContext: 'المستخدم: $_userName، الوزن: $_currentWeight كج، الهدف: $_targetWeight كج، السعرات المتبقية اليوم: ${(_targetCal - _consumedCal).clamp(0, 9999)} سعرة، البروتين المتبقي: ${(_targetProtein - _consumedProtein).clamp(0, 999)} غرام.',
+                ),
+              ),
+            ),
+
             TextButton(
               onPressed: () {
                 setState(() => _isArabic = !_isArabic);
@@ -1200,7 +1214,7 @@ class _MainShellState extends State<MainShell> {
       ),
     );
   }
-  Future<void> _addMealWithCameraOrManual(String category, {required bool withPhoto}) async {
+    Future<void> _addMealWithCameraOrManual(String category, {required bool withPhoto}) async {
     String? imgPath;
     if (withPhoto) {
       final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
@@ -1209,63 +1223,97 @@ class _MainShellState extends State<MainShell> {
 
     final nameC = TextEditingController();
     final calC = TextEditingController();
-    final protC = TextEditingController(text: '25');
-    final carbC = TextEditingController(text: '40');
-    final fatC = TextEditingController(text: '10');
+    final protC = TextEditingController();
+    final carbC = TextEditingController();
+    final fatC = TextEditingController();
+    bool isAnalyzing = false;
 
     if (!mounted) return;
     showDialog(
       context: context,
-      builder: (ctx) => Directionality(
-        textDirection: _isArabic ? TextDirection.rtl : TextDirection.ltr,
-        child: AlertDialog(
-          title: Text('${t('تسجيل وجبة', 'Log Meal')} ($category)'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(controller: nameC, decoration: InputDecoration(labelText: t('اسم الوجبة', 'Meal Name'))),
-                TextField(controller: calC, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: t('السعرات', 'Calories'))),
-                Row(
-                  children: [
-                    Expanded(child: TextField(controller: protC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Protein'))),
-                    const SizedBox(width: 6),
-                    Expanded(child: TextField(controller: carbC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Carbs'))),
-                    const SizedBox(width: 6),
-                    Expanded(child: TextField(controller: fatC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Fat'))),
-                  ],
-                )
-              ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => Directionality(
+          textDirection: _isArabic ? TextDirection.rtl : TextDirection.ltr,
+          child: AlertDialog(
+            backgroundColor: const Color(0xFF1A1C20),
+            title: Text('${t('محلل الوجبات الذكي', 'Smart Meal Analyzer')} ($category)'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nameC,
+                    maxLines: 2,
+                    decoration: InputDecoration(
+                      labelText: t('اكتب الأكلة وكميتها (مثلاً: تفاحة ونصف موزة)', 'Describe meal & quantity'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00E676), foregroundColor: Colors.black, minimumSize: const Size(double.infinity, 42)),
+                    onPressed: isAnalyzing ? null : () async {
+                      setDlg(() => isAnalyzing = true);
+                      final res = await SmartNutritionEngine.analyzeFood(
+                        description: nameC.text,
+                        imagePath: imgPath,
+                      );
+                      setDlg(() {
+                        calC.text = '${res['calories']}';
+                        protC.text = '${res['protein']}';
+                        carbC.text = '${res['carbs']}';
+                        fatC.text = '${res['fat']}';
+                        if (nameC.text.isEmpty && res['name'] != null) nameC.text = res['name'];
+                        isAnalyzing = false;
+                      });
+                    },
+                    icon: isAnalyzing ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black)) : const Icon(Icons.auto_awesome),
+                    label: Text(isAnalyzing ? t('جاري التحليل بدقة...', 'Analyzing...') : t('احسب السعرات تلقائياً بالذكاء الاصطناعي', 'Auto Calculate with AI'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(controller: calC, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: t('السعرات الحرارية', 'Calories'))),
+                  Row(
+                    children: [
+                      Expanded(child: TextField(controller: protC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Protein (g)'))),
+                      const SizedBox(width: 6),
+                      Expanded(child: TextField(controller: carbC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Carbs (g)'))),
+                      const SizedBox(width: 6),
+                      Expanded(child: TextField(controller: fatC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Fat (g)'))),
+                    ],
+                  ),
+                ],
+              ),
             ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('إلغاء', 'Cancel'))),
+              ElevatedButton(
+                onPressed: () {
+                  if (nameC.text.isNotEmpty) {
+                    setState(() {
+                      _meals.add(MealLog(
+                        category: category,
+                        name: nameC.text,
+                        calories: int.tryParse(calC.text) ?? 0,
+                        protein: int.tryParse(protC.text) ?? 0,
+                        carbs: int.tryParse(carbC.text) ?? 0,
+                        fat: int.tryParse(fatC.text) ?? 0,
+                        imagePath: imgPath,
+                        time: 'اليوم',
+                      ));
+                    });
+                    _saveAll();
+                  }
+                  Navigator.pop(ctx);
+                },
+                child: Text(t('حفظ الوجبة', 'Save Meal')),
+              )
+            ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('إلغاء', 'Cancel'))),
-            ElevatedButton(
-              onPressed: () {
-                if (nameC.text.isNotEmpty) {
-                  setState(() {
-                    _meals.add(MealLog(
-                      category: category,
-                      name: nameC.text,
-                      calories: int.tryParse(calC.text) ?? 300,
-                      protein: int.tryParse(protC.text) ?? 0,
-                      carbs: int.tryParse(carbC.text) ?? 0,
-                      fat: int.tryParse(fatC.text) ?? 0,
-                      imagePath: imgPath,
-                      time: 'اليوم',
-                    ));
-                  });
-                  _saveAll();
-                }
-                Navigator.pop(ctx);
-              },
-              child: Text(t('حفظ', 'Save')),
-            )
-          ],
         ),
       ),
     );
   }
+
   void _showAddExerciseModal({String defaultDay = 'السبت'}) {
     final titleC = TextEditingController();
     final minsC = TextEditingController(text: '45');
@@ -1768,6 +1816,295 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
           AspectRatio(aspectRatio: _c.value.aspectRatio, child: VideoPlayer(_c)),
           if (!_c.value.isPlaying) const Icon(Icons.play_circle_fill, size: 50, color: Colors.white70),
         ],
+      ),
+    );
+  }
+}
+
+ class SmartNutritionEngine {
+  static Future<Map<String, dynamic>> analyzeFood({required String description, String? imagePath}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final apiKey = prefs.getString('gemini_api_key') ?? '';
+
+    if (apiKey.isNotEmpty) {
+      try {
+        final parts = <Map<String, dynamic>>[
+          {
+            'text': 'أنت خبير تغذية دقيق جداً. احسب السعرات الحرارية (calories) والبروتين (protein) والكاربوهيدرات (carbs) والدهون (fat) بالغرام لهذه الوجبة: "$description". أجب بصيغة JSON فقط بهذا الشكل بدون أي نص إضافي: {"name":"اسم الوجبة","calories":100,"protein":10,"carbs":15,"fat":3}'
+          }
+        ];
+        if (imagePath != null && File(imagePath).existsSync()) {
+          final bytes = await File(imagePath).readAsBytes();
+          parts.add({
+            'inline_data': {'mime_type': 'image/jpeg', 'data': base64Encode(bytes)}
+          });
+        }
+
+        final url = 'https://googleapis.com';
+        final response = await http.post(
+          Uri.parse(url),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'contents': [{'parts': parts}]}),
+        ).timeout(const Duration(seconds: 12));
+
+        if (response.statusCode == 200) {
+          final data = jsonDecode(response.body);
+          String raw = data['candidates'][0]['content']['parts'][0]['text'];
+          raw = raw.replaceAll('```json', '').replaceAll('```', '').trim();
+          final parsed = jsonDecode(raw);
+          return {
+            'name': parsed['name'] ?? description,
+            'calories': (parsed['calories'] as num).round(),
+            'protein': (parsed['protein'] as num).round(),
+            'carbs': (parsed['carbs'] as num).round(),
+            'fat': (parsed['fat'] as num).round(),
+          };
+        }
+      } catch (_) {}
+    }
+
+    return _offlineCalculate(description);
+  }
+
+  static Map<String, dynamic> _offlineCalculate(String text) {
+        final db = <String, List<int>>{
+      'تفاح': List.of({52, 0, 14, 0}),
+      'موز': List.of({89, 1, 23, 0}),
+      'برتقال': List.of({47, 1, 12, 0}),
+      'تمن': List.of({130, 3, 28, 0}),
+      'رز': List.of({130, 3, 28, 0}),
+      'دجاج': List.of({165, 31, 0, 4}),
+      'صدر': List.of({165, 31, 0, 4}),
+      'لحم': List.of({250, 26, 0, 15}),
+      'فطائر': List.of({220, 11, 24, 9}),
+      'سمك': List.of({206, 22, 0, 12}),
+      'بيض': List.of({78, 6, 1, 5}),
+      'خبز': List.of({265, 9, 49, 3}),
+      'صمون': List.of({280, 9, 54, 2}),
+      'شوفان': List.of({150, 5, 27, 3}),
+      'حليب': List.of({61, 3, 5, 3}),
+      'لبن': List.of({59, 4, 5, 3}),
+      'جبن': List.of({113, 7, 1, 9}),
+      'شاي': List.of({2, 0, 0, 0}),
+      'قهوة': List.of({2, 0, 0, 0}),
+      'تمر': List.of({28, 0, 7, 0}),
+      'سلطة': List.of({35, 1, 7, 0}),
+      'بطاطا': List.of({87, 2, 20, 0}),
+    };
+        int cal = 0, prot = 0, carb = 0, fat = 0;
+
+    db.forEach((key, vals) {
+      if (text.contains(key)) {
+        double qty = 1.0;
+        final idx = text.indexOf(key);
+        final before = text.substring(0, idx).trim();
+        final words = before.split(RegExp(r'\s+'));
+        final prevWord = words.isNotEmpty ? words.last : '';
+
+        final numMatch = RegExp(r'(\d+(\.\d+)?)').firstMatch(prevWord);
+        if (numMatch != null) {
+          double n = double.parse(numMatch.group(1)!);
+          qty = n >= 20 ? (n / 100.0) : n;
+        } else if (prevWord.contains('نصف') || prevWord.contains('نص')) {
+          qty = 0.5;
+        } else if (prevWord.contains('ربع')) {
+          qty = 0.25;
+        } else if (prevWord.contains('حبتين') || prevWord.contains('اثنين')) {
+          qty = 2.0;
+        } else if (prevWord.contains('ثلاث')) {
+          qty = 3.0;
+        } else if (prevWord.contains('اربع') || prevWord.contains('أربع')) {
+          qty = 4.0;
+        } else if (prevWord.contains('خمس')) {
+          qty = 5.0;
+        }
+
+        cal += (vals[0] * qty).round();
+        prot += (vals[1] * qty).round();
+        carb += (vals[2] * qty).round();
+        fat += (vals[3] * qty).round();
+      }
+    });
+
+    if (cal == 0) {
+      cal = 180;
+      prot = 10;
+      carb = 22;
+      fat = 6;
+    }
+    return {'name': text.isEmpty ? 'وجبة صحية' : text, 'calories': cal, 'protein': prot, 'carbs': carb, 'fat': fat};
+  }
+}
+
+ class AIChatSheet extends StatefulWidget {
+  final bool isArabic;
+  final String userContext;
+  const AIChatSheet({super.key, required this.isArabic, required this.userContext});
+
+  @override
+  State<AIChatSheet> createState() => _AIChatSheetState();
+}
+
+class _AIChatSheetState extends State<AIChatSheet> {
+  final _msgCtrl = TextEditingController();
+  final _keyCtrl = TextEditingController();
+  final List<Map<String, String>> _messages = [];
+  bool _loading = false;
+  bool _hasKey = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkKey();
+    _messages.add({
+      'role': 'ai',
+      'text': widget.isArabic
+          ? 'أهلاً بك في مساعد (برنامج رياضي صحي) الذكي! 🤖 اسألني عن أي أكلة، سعراتها، جدول تمارينك، أو أي سؤال عام، وأنا أعرف بياناتك وأساعدك فوراً.'
+          : 'Welcome to Smart Fitness AI! Ask me anything about nutrition, workouts, or general topics.'
+    });
+  }
+
+  Future<void> _checkKey() async {
+    final p = await SharedPreferences.getInstance();
+    final k = p.getString('gemini_api_key') ?? '';
+    setState(() {
+      _hasKey = k.isNotEmpty;
+      _keyCtrl.text = k;
+    });
+  }
+
+  Future<void> _sendMessage() async {
+    final text = _msgCtrl.text.trim();
+    if (text.isEmpty) return;
+    setState(() {
+      _messages.add({'role': 'user', 'text': text});
+      _msgCtrl.clear();
+      _loading = true;
+    });
+
+    final p = await SharedPreferences.getInstance();
+    final apiKey = p.getString('gemini_api_key') ?? '';
+
+    String reply = '';
+    if (apiKey.isEmpty) {
+      reply = widget.isArabic
+          ? 'لتفعيل المحادثة الحية، اضغط على أيقونة المفتاح 🔑 بالأعلى وضع مفتاح Google Gemini API المجاني.'
+          : 'Please tap the key icon above to add your free Gemini API key.';
+    } else {
+      try {
+        final systemPrompt = 'أنت مساعد ذكي داخل تطبيق (برنامج رياضي صحي) من تصميم وتطوير م. هيثم طاهر حبيب. التطبيق يحتوي على: الشاشة الرئيسية (السعرات والماكروز والمدرب الذكي)، لحظاتي (تصوير الوجبات)، خططي (جدول التمارين الأسبوعي والمؤقت التصاعدي ومؤقت الراحة)، التحليلات (BMI والوزن)، والإعدادات (حاسبة السعرات الدقيقة). بيانات المستخدم الحالية: ${widget.userContext}. أجب عن أي سؤال يطرحه المستخدم سواء كان عاماً أو رياضياً أو غذائياً بأسلوب ودود ومفيد.';
+        final url = 'https://googleapis.com';
+        final res = await http.post(
+          Uri.parse(url),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'contents': [
+              {'parts': [{'text': '$systemPrompt\n\nسؤال المستخدم: $text'}]}
+            ]
+          }),
+        );
+        if (res.statusCode == 200) {
+          final data = jsonDecode(res.body);
+          reply = data['candidates'][0]['content']['parts'][0]['text'];
+        } else {
+          reply = 'تأكد من صحة مفتاح API أو اتصال الإنترنت.';
+        }
+      } catch (_) {
+        reply = 'تعذر الاتصال بالإنترنت حالياً، يمكنك استخدام حاسبة التغذية بدون نت.';
+      }
+    }
+
+    if (mounted) {
+      setState(() {
+        _messages.add({'role': 'ai', 'text': reply});
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: widget.isArabic ? TextDirection.rtl : TextDirection.ltr,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom + 12, left: 16, right: 16, top: 16),
+        child: SizedBox(
+          height: MediaQuery.of(context).size.height * 0.72,
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    icon: Icon(Icons.vpn_key, color: _hasKey ? const Color(0xFF00E676) : Colors.amber),
+                    onPressed: () => showDialog(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('مفتاح Google Gemini API'),
+                        content: TextField(controller: _keyCtrl, decoration: const InputDecoration(hintText: 'ضع المفتاح هنا')),
+                        actions: [
+                          ElevatedButton(
+                            onPressed: () async {
+                              final p = await SharedPreferences.getInstance();
+                              await p.setString('gemini_api_key', _keyCtrl.text.trim());
+                              setState(() => _hasKey = _keyCtrl.text.trim().isNotEmpty);
+                              if (ctx.mounted) Navigator.pop(ctx);
+                            },
+                            child: const Text('حفظ المفتاح'),
+                          )
+                        ],
+                      ),
+                    ),
+                  ),
+                  const Text('المساعد الذكي الشامل 🤖', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                  IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
+                ],
+              ),
+              const Divider(color: Colors.white12),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: _messages.length,
+                  itemBuilder: (ctx, i) {
+                    bool isUser = _messages[i]['role'] == 'user';
+                    return Align(
+                      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(vertical: 5),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: isUser ? const Color(0xFF00E676).withOpacity(0.2) : const Color(0xFF252830),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Text(_messages[i]['text'] ?? '', style: const TextStyle(fontSize: 13, height: 1.4)),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              if (_loading) const LinearProgressIndicator(color: Color(0xFF00E676)),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _msgCtrl,
+                      decoration: InputDecoration(
+                        hintText: widget.isArabic ? 'اسأل الذكاء الاصطناعي أي شيء...' : 'Ask AI anything...',
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  CircleAvatar(
+                    backgroundColor: const Color(0xFF00E676),
+                    child: IconButton(icon: const Icon(Icons.send, color: Colors.black), onPressed: _sendMessage),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
