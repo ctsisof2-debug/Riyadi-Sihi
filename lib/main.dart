@@ -24,7 +24,7 @@ class RiyadiSihiApp extends StatelessWidget {
           secondary: Color(0xFFFFD54F),
           surface: Color(0xFF1A1D24),
         ),
-        cardTheme: CardTheme(
+        cardTheme:CardThemeData( 
           color: const Color(0xFF1A1D24),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         ),
