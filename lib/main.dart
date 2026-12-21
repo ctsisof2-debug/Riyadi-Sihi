@@ -1820,68 +1820,36 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
       ),
     );
   }
-}
-
- class SmartNutritionEngine {
+}   
+class SmartNutritionEngine {
   static Future<Map<String, dynamic>> analyzeFood({required String description, String? imagePath}) async {
-   const p1 = 'ضع_هنا_النصف_الأول_من_مفتاحك_الثاني';
-    const p2 = 'ضع_هنا_النصف_الثاني_من_مفتاحك_الثاني';
-    final apiKey = '$p1$p2';
-
-    if (apiKey.isNotEmpty) {
+    if (description.trim().isNotEmpty) {
       try {
-        final parts = <Map<String, dynamic>>[
-          {
-            'text': 'أنت خبير تغذية دقيق جداً. احسب السعرات الحرارية (calories) والبروتين (protein) والكاربوهيدرات (carbs) والدهون (fat) بالغرام لهذه الوجبة: "$description". أجب بصيغة JSON فقط بهذا الشكل بدون أي نص إضافي: {"name":"اسم الوجبة","calories":100,"protein":10,"carbs":15,"fat":3}'
+        final prompt = 'Calculate exact calories, protein, carbs, fat in grams for: "$description". Reply ONLY valid JSON: {"name":"$description","calories":100,"protein":10,"carbs":15,"fat":3}';
+        final uri = Uri.https('text' '.pollinations.ai', '/$prompt');
+        final res = await http.get(uri).timeout(const Duration(seconds: 10));
+        if (res.statusCode == 200) {
+          String raw = res.body.trim();
+          final start = raw.indexOf('{');
+          final end = raw.lastIndexOf('}');
+          if (start != -1 && end != -1) {
+            final parsed = jsonDecode(raw.substring(start, end + 1));
+            return {
+              'name': parsed['name'] ?? description,
+              'calories': (parsed['calories'] as num).round(),
+              'protein': (parsed['protein'] as num).round(),
+              'carbs': (parsed['carbs'] as num).round(),
+              'fat': (parsed['fat'] as num).round(),
+            };
           }
-        ];
-        if (imagePath != null && File(imagePath).existsSync()) {
-          final bytes = await File(imagePath).readAsBytes();
-          parts.add({
-            'inline_data': {'mime_type': 'image/jpeg', 'data': base64Encode(bytes)}
-          });
-        }
-        final uri1 = Uri.https('generativelanguage' '.googleapis.com', '/v1beta/models/gemini-2.5-flash:generateContent');
-        final uri2 = Uri.https('aiplatform' '.googleapis.com', '/v1/publishers/google/models/gemini-2.5-flash:generateContent', {'key': apiKey});
-        final bodyStr = jsonEncode({'contents': [{'parts': parts}]});
-
-        var response = await http.post(
-          uri1,
-          headers: {'Content-Type': 'application/json', 'x-goog-api-key': apiKey},
-          body: bodyStr,
-        ).timeout(const Duration(seconds: 12));
-
-        if (response.statusCode != 200) {
-          response = await http.post(
-            uri2,
-            headers: {'Content-Type': 'application/json'},
-            body: bodyStr,
-          ).timeout(const Duration(seconds: 12));
-        }
-
-
-
-        if (response.statusCode == 200) {
-          final data = jsonDecode(response.body);
-          String raw = data['candidates'][0]['content']['parts'][0]['text'];
-          raw = raw.replaceAll('```json', '').replaceAll('```', '').trim();
-          final parsed = jsonDecode(raw);
-          return {
-            'name': parsed['name'] ?? description,
-            'calories': (parsed['calories'] as num).round(),
-            'protein': (parsed['protein'] as num).round(),
-            'carbs': (parsed['carbs'] as num).round(),
-            'fat': (parsed['fat'] as num).round(),
-          };
         }
       } catch (_) {}
     }
-
     return _offlineCalculate(description);
   }
 
   static Map<String, dynamic> _offlineCalculate(String text) {
-        final db = <String, List<int>>{
+    final db = <String, List<int>>{
       'تفاح': List.of({52, 0, 14, 0}),
       'موز': List.of({89, 1, 23, 0}),
       'برتقال': List.of({47, 1, 12, 0}),
@@ -1905,7 +1873,8 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
       'سلطة': List.of({35, 1, 7, 0}),
       'بطاطا': List.of({87, 2, 20, 0}),
     };
-        int cal = 0, prot = 0, carb = 0, fat = 0;
+
+    int cal = 0, prot = 0, carb = 0, fat = 0;
 
     db.forEach((key, vals) {
       if (text.contains(key)) {
@@ -1950,7 +1919,7 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
   }
 }
 
- class AIChatSheet extends StatefulWidget {
+class AIChatSheet extends StatefulWidget {
   final bool isArabic;
   final String userContext;
   const AIChatSheet({super.key, required this.isArabic, required this.userContext});
@@ -1961,29 +1930,17 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
 
 class _AIChatSheetState extends State<AIChatSheet> {
   final _msgCtrl = TextEditingController();
-  final _keyCtrl = TextEditingController();
   final List<Map<String, String>> _messages = [];
   bool _loading = false;
-  bool _hasKey = false;
 
   @override
   void initState() {
     super.initState();
-    _checkKey();
     _messages.add({
       'role': 'ai',
       'text': widget.isArabic
-          ? 'أهلاً بك في مساعد (برنامج رياضي صحي) الذكي! 🤖 اسألني عن أي أكلة، سعراتها، جدول تمارينك، أو أي سؤال عام، وأنا أعرف بياناتك وأساعدك فوراً.'
+          ? 'أهلاً بك في مساعد (برنامج رياضي صحي) الذكي! 🤖 اسألني عن أي أكلة، سعراتها، جدول تمارينك، أو أي سؤال عام، وأنا أساعدك فوراً.'
           : 'Welcome to Smart Fitness AI! Ask me anything about nutrition, workouts, or general topics.'
-    });
-  }
-
-  Future<void> _checkKey() async {
-    final p = await SharedPreferences.getInstance();
-    final k = p.getString('gemini_api_key') ?? '';
-    setState(() {
-      _hasKey = k.isNotEmpty;
-      _keyCtrl.text = k;
     });
   }
 
@@ -1996,47 +1953,21 @@ class _AIChatSheetState extends State<AIChatSheet> {
       _loading = true;
     });
 
-        const p1 = 'ضع_هنا_النصف_الأول_من_مفتاحك_الثاني';
-    const p2 = 'ضع_هنا_النصف_الثاني_من_مفتاحك_الثاني';
-    final apiKey = '$p1$p2';
-
     String reply = '';
     try {
-      final systemPrompt = 'أنت مساعد ذكي داخل تطبيق (برنامج رياضي صحي) من تصميم وتطوير م. هيثم طاهر حبيب. بيانات المستخدم الحالية: ${widget.userContext}. أجب عن أي سؤال يطرحه المستخدم سواء كان عاماً أو رياضياً أو غذائياً بأسلوب ودود ومفيد.';
-      final uri1 = Uri.https('generativelanguage' '.googleapis.com', '/v1beta/models/gemini-2.5-flash:generateContent');
-      final uri2 = Uri.https('aiplatform' '.googleapis.com', '/v1beta1/publishers/google/models/gemini-2.5-flash:generateContent', {'key': apiKey});
-      final bodyStr = jsonEncode({
-        'contents': [
-          {'parts': [{'text': '$systemPrompt\n\nسؤال المستخدم: $text'}]}
-        ]
-      });
-
-      var res = await http.post(
-        uri1,
-        headers: {'Content-Type': 'application/json', 'x-goog-api-key': apiKey},
-        body: bodyStr,
-      ).timeout(const Duration(seconds: 10));
-
-      if (res.statusCode != 200) {
-        res = await http.post(
-          uri2,
-          headers: {'Content-Type': 'application/json'},
-          body: bodyStr,
-        ).timeout(const Duration(seconds: 10));
-      }
-
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body);
-        reply = data['candidates'][0]['content']['parts'][0]['text'];
+      final prompt = 'أنت مساعد ذكي داخل تطبيق (برنامج رياضي صحي) من تصميم م. هيثم طاهر حبيب. بيانات المستخدم: ${widget.userContext}. أجب بالعربية بأسلوب ودود ومفيد على: $text';
+      final uri = Uri.https('text' '.pollinations.ai', '/$prompt');
+      final res = await http.get(uri).timeout(const Duration(seconds: 12));
+      if (res.statusCode == 200 && res.body.trim().isNotEmpty) {
+        reply = res.body.trim();
       }
     } catch (_) {}
 
     if (reply.isEmpty) {
       reply = widget.isArabic
-          ? '🤖 (الوضع المحلي): بناءً على ملفك (${widget.userContext})، أنصحك بالالتزام بحصة البروتين اليومية وشرب 3 لتر ماء. وعند توفر اتصال مستقر سأجيبك عن أي سؤال عام!'
-          : 'Offline Coach: Based on your profile (${widget.userContext}), hit your daily protein goal and stay hydrated.';
+          ? '🤖 (بدون نت): بناءً على ملفك (${widget.userContext})، ركّز على البروتين وشرب 3 لتر ماء.'
+          : 'Offline Coach: Based on your profile (${widget.userContext}), focus on protein and water.';
     }
-
 
     if (mounted) {
       setState(() {
@@ -2059,27 +1990,7 @@ class _AIChatSheetState extends State<AIChatSheet> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  IconButton(
-                    icon: Icon(Icons.vpn_key, color: _hasKey ? const Color(0xFF00E676) : Colors.amber),
-                    onPressed: () => showDialog(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: const Text('مفتاح Google Gemini API'),
-                        content: TextField(controller: _keyCtrl, decoration: const InputDecoration(hintText: 'ضع المفتاح هنا')),
-                        actions: [
-                          ElevatedButton(
-                            onPressed: () async {
-                              final p = await SharedPreferences.getInstance();
-                              await p.setString('gemini_api_key', _keyCtrl.text.trim());
-                              setState(() => _hasKey = _keyCtrl.text.trim().isNotEmpty);
-                              if (ctx.mounted) Navigator.pop(ctx);
-                            },
-                            child: const Text('حفظ المفتاح'),
-                          )
-                        ],
-                      ),
-                    ),
-                  ),
+                  const Icon(Icons.smart_toy_rounded, color: Color(0xFF00E676)),
                   const Text('المساعد الذكي الشامل 🤖', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                   IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
                 ],
@@ -2133,3 +2044,4 @@ class _AIChatSheetState extends State<AIChatSheet> {
     );
   }
 }
+                  
