@@ -48,22 +48,16 @@ class EngineerLogo extends StatelessWidget {
         gradient: LinearGradient(colors: [Color(0xFF00E676), Color(0xFF00B0FF)]),
       ),
       padding: const EdgeInsets.all(2.5),
-      child: Container(
-        decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF121418)),
-        alignment: Alignment.center,
-        padding: const EdgeInsets.all(4),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            'م. هيثم\nطاهر حبيب',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: const Color(0xFF00E676), fontWeight: FontWeight.bold, fontSize: size * 0.22),
-          ),
+      child: ClipOval(
+        child: Image.asset(
+          'logo.jpg',
+          fit: BoxFit.cover,
         ),
       ),
     );
   }
 }
+
 class MainHomeScreen extends StatefulWidget {
   const MainHomeScreen({super.key});
 
