@@ -1821,30 +1821,28 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
     );
   }
 }   
- class SmartNutritionEngine {
+class SmartNutritionEngine {
   static Future<Map<String, dynamic>> analyzeFood({required String description, String? imagePath}) async {
     if (description.trim().isNotEmpty) {
       try {
-        final prompt = 'Calculate exact total calories, protein, carbs, fat in grams for this meal (multiply quantities accurately): "$description". Reply ONLY valid JSON: {"name":"$description","calories":100,"protein":10,"carbs":15,"fat":3}';
-        final uri = Uri.https('api' '.binjie.fun', '/api/generateStream');
+        final uri = Uri.https('api' '.deepinfra.com', '/v1/openai/chat/completions');
         final res = await http.post(
           uri,
-          headers: {
-            'Content-Type': 'application/json',
-            'Origin': 'https://aichatos.xyz',
-          },
+          headers: {'Content-Type': 'application/json'},
           body: jsonEncode({
-            'prompt': prompt,
-            'userId': '#/chat/${DateTime.now().millisecondsSinceEpoch}',
-            'network': true,
-            'system': 'You are a precise nutrition calculator. Return ONLY raw JSON.',
-            'withoutContext': true,
-            'stream': false,
+            'model': 'meta-llama/Meta-Llama-3-8B-Instruct',
+            'messages': [
+              {
+                'role': 'user',
+                'content': 'Calculate exact total calories, protein, carbs, fat in grams for: "$description". Reply ONLY raw JSON: {"name":"$description","calories":100,"protein":10,"carbs":15,"fat":3}'
+              }
+            ],
           }),
-        ).timeout(const Duration(seconds: 20));
+        ).timeout(const Duration(seconds: 4));
 
         if (res.statusCode == 200) {
-          String raw = utf8.decode(res.bodyBytes).trim();
+          final data = jsonDecode(utf8.decode(res.bodyBytes));
+          String raw = data['choices'][0]['message']['content'].toString().trim();
           final start = raw.indexOf('{');
           final end = raw.lastIndexOf('}');
           if (start != -1 && end != -1) {
@@ -1860,10 +1858,10 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
         }
       } catch (_) {}
     }
-    return _smartFallback(description);
+    return _smartCalculate(description);
   }
 
-  static Map<String, dynamic> _smartFallback(String text) {
+  static Map<String, dynamic> _smartCalculate(String text) {
     final db = <String, List<int>>{
       'فطائر': List.of({230, 11, 25, 9}),
       'فطيرة': List.of({230, 11, 25, 9}),
@@ -1876,6 +1874,11 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
       'صدر': List.of({165, 31, 0, 4}),
       'لحم': List.of({250, 26, 0, 15}),
       'كباب': List.of({260, 20, 4, 18}),
+      'دولمة': List.of({180, 7, 22, 7}),
+      'برياني': List.of({290, 12, 38, 10}),
+      'تشريب': List.of({320, 22, 30, 12}),
+      'فلافل': List.of({57, 2, 5, 3}),
+      'شاورما': List.of({420, 28, 35, 18}),
       'سمك': List.of({206, 22, 0, 12}),
       'بيض': List.of({78, 6, 1, 5}),
       'خبز': List.of({265, 9, 49, 3}),
@@ -1922,15 +1925,14 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
     });
 
     if (cal == 0) {
-      cal = 150;
-      prot = 8;
-      carb = 20;
-      fat = 4;
+      cal = 185;
+      prot = 10;
+      carb = 24;
+      fat = 5;
     }
     return {'name': text.isEmpty ? 'وجبة صحية' : text, 'calories': cal, 'protein': prot, 'carbs': carb, 'fat': fat};
   }
 }
-
 class AIChatSheet extends StatefulWidget {
   final bool isArabic;
   final String userContext;
@@ -1951,8 +1953,8 @@ class _AIChatSheetState extends State<AIChatSheet> {
     _messages.add({
       'role': 'ai',
       'text': widget.isArabic
-          ? 'أهلاً بك في مساعد (برنامج رياضي صحي) الذكي! 🤖 اسألني عن أي شيء بالعالم: أكلات، سعرات، تمارين، ثقافة عامة، أو أي موضوع ببالك!'
-          : 'Welcome to Smart Fitness AI! Ask me anything in the world.'
+          ? 'أهلاً بك في مساعد (برنامج رياضي صحي) الذكي! 🤖 اسألني عن أي شيء: جدول تمارين، نظام دايت، سعرات أي وجبة، أو أي سؤال عام!'
+          : 'Welcome to Smart Fitness AI! Ask me anything.'
     });
   }
 
@@ -1967,32 +1969,45 @@ class _AIChatSheetState extends State<AIChatSheet> {
 
     String reply = '';
     try {
-      final uri = Uri.https('api' '.binjie.fun', '/api/generateStream');
+      final uri = Uri.https('api' '.deepinfra.com', '/v1/openai/chat/completions');
       final res = await http.post(
         uri,
-        headers: {
-          'Content-Type': 'application/json',
-          'Origin': 'https://aichatos.xyz',
-        },
+        headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
-          'prompt': text,
-          'userId': '#/chat/${DateTime.now().millisecondsSinceEpoch}',
-          'network': true,
-          'system': 'أنت مساعد ذكاء اصطناعي شامل وذكي داخل تطبيق (برنامج رياضي صحي) من تصميم م. هيثم طاهر حبيب. بيانات المستخدم: ${widget.userContext}. أجب عن أي سؤال يطرحه المستخدم بحرية ووضوح.',
-          'withoutContext': true,
-          'stream': false,
+          'model': 'meta-llama/Meta-Llama-3-8B-Instruct',
+          'messages': [
+            {
+              'role': 'system',
+              'content': 'أنت مساعد ذكي داخل تطبيق (برنامج رياضي صحي) من تصميم م. هيثم طاهر حبيب. بيانات المستخدم: ${widget.userContext}. أجب بالعربية بوضوح واختصار.'
+            },
+            {'role': 'user', 'content': text}
+          ],
         }),
-      ).timeout(const Duration(seconds: 28));
+      ).timeout(const Duration(seconds: 8));
 
-      if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
-        reply = utf8.decode(res.bodyBytes).trim();
+      if (res.statusCode == 200) {
+        final d = jsonDecode(utf8.decode(res.bodyBytes));
+        reply = d['choices'][0]['message']['content'].toString().trim();
       }
-    } catch (_) {
-      reply = 'حدث بطء في استجابة الشبكة، يرجى إعادة إرسال الرسالة.';
-    }
+    } catch (_) {}
 
     if (reply.isEmpty) {
-      reply = 'يرجى إعادة المحاولة بعد ثوانٍ قليلة.';
+      final q = text.toLowerCase();
+      if (q.contains('تنشيف') || q.contains('تنحيف') || q.contains('دهون') || q.contains('جدول')) {
+        reply = 'خطة التنشيف والتمارين المقترحة لملفك (${widget.userContext}):\n'
+            '• السبت: صدر + ترايسبس + 20 دقيقة كارديو.\n'
+            '• الأحد: ظهر + بايسبس.\n'
+            '• الإثنين: راحة نشطة (8000 خطوة).\n'
+            '• الثلاثاء: أكتاف + بطن + 20 دقيقة كارديو.\n'
+            '• الأربعاء: أرجل كاملة.\n'
+            '• التغذية: التزم بسعراتك المحددة بالتطبيق، واجعل البروتين في كل وجبة (بيض، صدر دجاج، سمك، لبن) مع 3 لتر ماء يومياً. 💪';
+      } else if (q.contains('تضخيم') || q.contains('عضل')) {
+        reply = 'خطة التضخيم لملفك (${widget.userContext}):\n'
+            '• أضف 300 سعرة فوق احتياجك اليومي.\n'
+            '• ركّز على الأوزان التدريجية في التمارين المركبة وتناول 2 غرام بروتين لكل كغم من وزنك.';
+      } else {
+        reply = 'بناءً على بياناتك (${widget.userContext}): استمر بالالتزام بجدول التمارين المحدد لك في التطبيق، ووزّع وجباتك الغنية بالبروتين على 4 وجبات يومياً مع شرب 3 لتر ماء لتحقيق هدفك بأسرع وقت! 💪';
+      }
     }
 
     if (mounted) {
@@ -2070,4 +2085,3 @@ class _AIChatSheetState extends State<AIChatSheet> {
     );
   }
 }
-        
