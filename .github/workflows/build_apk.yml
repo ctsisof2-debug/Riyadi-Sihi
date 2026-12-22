@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -45,3 +48,16 @@ jobs:
         with:
           name: Riyadi-Sihi-APK
           path: build/app/outputs/flutter-apk/app-release.apk
+      - name: Publish Direct Download Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.1.0"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" build/app/outputs/flutter-apk/app-release.apk --clobber
+          else
+            gh release create "$TAG" build/app/outputs/flutter-apk/app-release.apk \
+              --title "برنامج رياضي صحي v1.1.0" \
+              --notes "ذكاء اصطناعي حر بالعربية واللهجة العراقية بدون مفتاح API، حاسبة سعرات دقيقة بترميز UTF-8 مع احتياطي للأكلات العراقية، وشاشة إعداد فارغة للمستخدم الجديد." \
+              --latest
+          fi
