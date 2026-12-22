@@ -126,21 +126,23 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   bool _isArabic = true;
+  bool _isLoading = true;
+  bool _profileCompleted = false;
   int _tabIndex = 0;
   int _selectedDayIndex = 3;
-  String _userName = 'هيثم';
+  String _userName = '';
   String _gender = 'male';
-  int _age = 34;
-  double _height = 175.0;
-  double _currentWeight = 90.0;
-  double _targetWeight = 80.0;
+  int _age = 0;
+  double _height = 0.0;
+  double _currentWeight = 0.0;
+  double _targetWeight = 0.0;
   String _activityLevel = 'خفيف';
   String _dietType = 'عادي اكل كل شي';
 
-  int _targetCal = 1600;
-  int _targetProtein = 140;
-  int _targetCarbs = 140;
-  int _targetFat = 53;
+  int _targetCal = 0;
+  int _targetProtein = 0;
+  int _targetCarbs = 0;
+  int _targetFat = 0;
 
   double _waterLiters = 0.0;
   int _streakDays = 1;
@@ -159,20 +161,23 @@ class _MainShellState extends State<MainShell> {
 
   Future<void> _loadAll() async {
     final p = await SharedPreferences.getInstance();
+    final savedDone = p.getBool('profileCompleted') ?? false;
+    final savedName = p.getString('userName') ?? '';
     setState(() {
       _isArabic = p.getBool('isArabic') ?? true;
-      _userName = p.getString('userName') ?? 'هيثم';
+      _profileCompleted = savedDone && savedName.trim().isNotEmpty;
+      _userName = savedName;
       _gender = p.getString('gender') ?? 'male';
-      _age = p.getInt('age') ?? 34;
-      _height = p.getDouble('height') ?? 175.0;
-      _currentWeight = p.getDouble('currentWeight') ?? 90.0;
-      _targetWeight = p.getDouble('targetWeight') ?? 80.0;
+      _age = p.getInt('age') ?? 0;
+      _height = p.getDouble('height') ?? 0.0;
+      _currentWeight = p.getDouble('currentWeight') ?? 0.0;
+      _targetWeight = p.getDouble('targetWeight') ?? 0.0;
       _activityLevel = p.getString('activityLevel') ?? 'خفيف';
       _dietType = p.getString('dietType') ?? 'عادي اكل كل شي';
-      _targetCal = p.getInt('targetCal') ?? 1600;
-      _targetProtein = p.getInt('targetProtein') ?? 140;
-      _targetCarbs = p.getInt('targetCarbs') ?? 140;
-      _targetFat = p.getInt('targetFat') ?? 53;
+      _targetCal = p.getInt('targetCal') ?? 0;
+      _targetProtein = p.getInt('targetProtein') ?? 0;
+      _targetCarbs = p.getInt('targetCarbs') ?? 0;
+      _targetFat = p.getInt('targetFat') ?? 0;
       _waterLiters = p.getDouble('waterLiters') ?? 0.0;
       _streakDays = p.getInt('streakDays') ?? 1;
       _addBurnedToGoal = p.getBool('addBurnedToGoal') ?? false;
@@ -185,13 +190,17 @@ class _MainShellState extends State<MainShell> {
 
       final wStr = p.getString('weights_v2');
       if (wStr != null) _weightHistory = List<Map<String, dynamic>>.from(jsonDecode(wStr));
-      if (_weightHistory.isEmpty) _weightHistory.add({'date': 'البداية', 'weight': _currentWeight});
+      if (_profileCompleted && _weightHistory.isEmpty && _currentWeight > 0) {
+        _weightHistory.add({'date': 'البداية', 'weight': _currentWeight});
+      }
+      _isLoading = false;
     });
   }
 
   Future<void> _saveAll() async {
     final p = await SharedPreferences.getInstance();
     await p.setBool('isArabic', _isArabic);
+    await p.setBool('profileCompleted', _profileCompleted);
     await p.setString('userName', _userName);
     await p.setString('gender', _gender);
     await p.setInt('age', _age);
@@ -205,10 +214,74 @@ class _MainShellState extends State<MainShell> {
     await p.setInt('targetCarbs', _targetCarbs);
     await p.setInt('targetFat', _targetFat);
     await p.setDouble('waterLiters', _waterLiters);
+    await p.setInt('streakDays', _streakDays);
     await p.setBool('addBurnedToGoal', _addBurnedToGoal);
     await p.setString('meals_v2', jsonEncode(_meals.map((e) => e.toJson()).toList()));
     await p.setString('exercises_v2', jsonEncode(_exercises.map((e) => e.toJson()).toList()));
     await p.setString('weights_v2', jsonEncode(_weightHistory));
+  }
+
+  Future<void> _completeOnboarding({
+    required String name,
+    required String gender,
+    required int age,
+    required double height,
+    required double currentWeight,
+    required double targetWeight,
+    required String activityLevel,
+    required int targetCal,
+    required int targetProtein,
+    required int targetCarbs,
+    required int targetFat,
+  }) async {
+    setState(() {
+      _userName = name;
+      _gender = gender;
+      _age = age;
+      _height = height;
+      _currentWeight = currentWeight;
+      _targetWeight = targetWeight;
+      _activityLevel = activityLevel;
+      _targetCal = targetCal;
+      _targetProtein = targetProtein;
+      _targetCarbs = targetCarbs;
+      _targetFat = targetFat;
+      _waterLiters = 0.0;
+      _streakDays = 1;
+      _meals = [];
+      _exercises = [];
+      _weightHistory = [
+        {'date': _isArabic ? 'البداية' : 'Start', 'weight': currentWeight},
+      ];
+      _tabIndex = 0;
+      _profileCompleted = true;
+    });
+    await _saveAll();
+  }
+
+  Future<void> _resetUserProfile() async {
+    final p = await SharedPreferences.getInstance();
+    await p.clear();
+    setState(() {
+      _profileCompleted = false;
+      _userName = '';
+      _gender = 'male';
+      _age = 0;
+      _height = 0.0;
+      _currentWeight = 0.0;
+      _targetWeight = 0.0;
+      _activityLevel = 'خفيف';
+      _targetCal = 0;
+      _targetProtein = 0;
+      _targetCarbs = 0;
+      _targetFat = 0;
+      _waterLiters = 0.0;
+      _streakDays = 1;
+      _meals = [];
+      _exercises = [];
+      _weightHistory = [];
+      _tabIndex = 0;
+    });
   }
 
   int get _consumedCal => _meals.fold(0, (s, m) => s + m.calories);
@@ -219,6 +292,24 @@ class _MainShellState extends State<MainShell> {
   int get _totalExerciseMins => _exercises.where((e) => e.completed).fold(0, (s, e) => s + e.minutes);
   @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Scaffold(
+        backgroundColor: Color(0xFF0E0F12),
+        body: Center(child: CircularProgressIndicator(color: Color(0xFF00E676))),
+      );
+    }
+
+    if (!_profileCompleted) {
+      return OnboardingScreen(
+        isArabic: _isArabic,
+        onToggleLanguage: () {
+          setState(() => _isArabic = !_isArabic);
+          _saveAll();
+        },
+        onComplete: _completeOnboarding,
+      );
+    }
+
     final pages = [
       _buildMainDashboardPage(),
       _buildMomentsPage(),
@@ -924,6 +1015,38 @@ class _MainShellState extends State<MainShell> {
                   icon: const Icon(Icons.volunteer_activism),
                   label: Text(t('انشر البرنامج لوجه الله تعالى', 'Share Free App'), style: const TextStyle(fontWeight: FontWeight.bold)),
                 ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.redAccent,
+                    side: const BorderSide(color: Colors.redAccent),
+                    minimumSize: const Size(double.infinity, 44),
+                  ),
+                  onPressed: () async {
+                    final confirm = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => Directionality(
+                        textDirection: _isArabic ? TextDirection.rtl : TextDirection.ltr,
+                        child: AlertDialog(
+                          backgroundColor: const Color(0xFF1A1C20),
+                          title: Text(t('إعادة تعيين بيانات التطبيق', 'Reset App Data')),
+                          content: Text(t('سيتم مسح جميع البيانات الحالية والعودة إلى شاشة إدخال بيانات مستخدم جديد فارغة. هل أنت متأكد؟', 'All current data will be cleared and you will return to the empty new user setup screen. Continue?')),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('إلغاء', 'Cancel'))),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent, foregroundColor: Colors.white),
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: Text(t('نعم، مسح والبدء من جديد', 'Reset')),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                    if (confirm == true) await _resetUserProfile();
+                  },
+                  icon: const Icon(Icons.restart_alt),
+                  label: Text(t('إعادة تعيين البيانات (مستخدم جديد)', 'Reset Data (New User)')),
+                ),
               ],
             ),
           ),
@@ -1227,6 +1350,7 @@ class _MainShellState extends State<MainShell> {
     final carbC = TextEditingController();
     final fatC = TextEditingController();
     bool isAnalyzing = false;
+    String analysisNote = '';
 
     if (!mounted) return;
     showDialog(
@@ -1245,7 +1369,7 @@ class _MainShellState extends State<MainShell> {
                     controller: nameC,
                     maxLines: 2,
                     decoration: InputDecoration(
-                      labelText: t('اكتب الأكلة وكميتها (مثلاً: تفاحة ونصف موزة)', 'Describe meal & quantity'),
+                      labelText: t('اكتب الأكلة وكميتها (مثلاً: 200 غم صدر دجاج وصحن تمن)', 'Describe meal & quantity'),
                       border: const OutlineInputBorder(),
                     ),
                   ),
@@ -1253,23 +1377,52 @@ class _MainShellState extends State<MainShell> {
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00E676), foregroundColor: Colors.black, minimumSize: const Size(double.infinity, 42)),
                     onPressed: isAnalyzing ? null : () async {
-                      setDlg(() => isAnalyzing = true);
+                      setDlg(() {
+                        isAnalyzing = true;
+                        analysisNote = '';
+                      });
                       final res = await SmartNutritionEngine.analyzeFood(
                         description: nameC.text,
                         imagePath: imgPath,
                       );
+                      final src = res['source']?.toString() ?? 'local';
+                      final details = res['details']?.toString() ?? '';
+                      String note;
+                      if (src == 'ai') {
+                        note = t('🤖 تم الحساب بدقة بالذكاء الاصطناعي الحر', '🤖 Calculated with free AI');
+                      } else if (src == 'openfoodfacts') {
+                        note = t('🌐 تم الحساب عبر قاعدة بيانات OpenFoodFacts', '🌐 Calculated via OpenFoodFacts');
+                      } else {
+                        note = t('⚡ تقدير محلي ذكي (احتياطي سريع بدون إنترنت)', '⚡ Smart local Iraqi/Arabic estimate');
+                      }
+                      if (details.isNotEmpty) note = '$note\n$details';
+                      if (!ctx.mounted) return;
                       setDlg(() {
                         calC.text = '${res['calories']}';
                         protC.text = '${res['protein']}';
                         carbC.text = '${res['carbs']}';
                         fatC.text = '${res['fat']}';
                         if (nameC.text.isEmpty && res['name'] != null) nameC.text = res['name'];
+                        analysisNote = note;
                         isAnalyzing = false;
                       });
                     },
                     icon: isAnalyzing ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black)) : const Icon(Icons.auto_awesome),
                     label: Text(isAnalyzing ? t('جاري التحليل بدقة...', 'Analyzing...') : t('احسب السعرات تلقائياً بالذكاء الاصطناعي', 'Auto Calculate with AI'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                   ),
+                  if (analysisNote.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF00E676).withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFF00E676).withValues(alpha: 0.3)),
+                      ),
+                      child: Text(analysisNote, style: const TextStyle(fontSize: 11.5, color: Color(0xFF9BF6C6), height: 1.35)),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   TextField(controller: calC, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: t('السعرات الحرارية', 'Calories'))),
                   Row(
@@ -1822,112 +1975,534 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
   }
 }   
 class SmartNutritionEngine {
+  static const String _kiloUrl = 'https://api.kilo.ai/api/gateway/chat/completions';
+  static const String _ovhUrl = 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions';
+
+  static final List<Map<String, dynamic>> _nutritionProviders = [
+    {
+      'url': _kiloUrl,
+      'model': 'upstage/solar-mini-4-5-free',
+      'maxTokens': 550,
+      'timeout': 10,
+    },
+    {
+      'url': _ovhUrl,
+      'model': 'Meta-Llama-3_3-70B-Instruct',
+      'maxTokens': 450,
+      'timeout': 12,
+    },
+    {
+      'url': _ovhUrl,
+      'model': 'Mistral-Small-3.2-24B-Instruct-2506',
+      'maxTokens': 450,
+      'timeout': 12,
+    },
+  ];
+
+  static final List<Map<String, dynamic>> _chatProviders = [
+    {
+      'url': _ovhUrl,
+      'model': 'Meta-Llama-3_3-70B-Instruct',
+      'maxTokens': 900,
+      'timeout': 14,
+    },
+    {
+      'url': _kiloUrl,
+      'model': 'upstage/solar-mini-4-5-free',
+      'maxTokens': 900,
+      'timeout': 12,
+    },
+    {
+      'url': _ovhUrl,
+      'model': 'Mistral-Small-3.2-24B-Instruct-2506',
+      'maxTokens': 900,
+      'timeout': 14,
+    },
+    {
+      'url': _kiloUrl,
+      'model': 'nvidia/nemotron-3.5-lightning:free',
+      'maxTokens': 1800,
+      'timeout': 16,
+    },
+  ];
+
+  /// Sends a UTF-8 safe OpenAI-compatible chat request across free keyless providers.
+  static Future<String?> chatCompletion({
+    required List<Map<String, String>> messages,
+    double temperature = 0.65,
+    bool forNutritionJson = false,
+  }) async {
+    final providers = forNutritionJson ? _nutritionProviders : _chatProviders;
+    for (final provider in providers) {
+      try {
+        final uri = Uri.parse(provider['url'] as String);
+        final payload = <String, dynamic>{
+          'model': provider['model'],
+          'messages': messages,
+          'temperature': temperature,
+          'max_tokens': provider['maxTokens'],
+        };
+        final res = await http
+            .post(
+              uri,
+              headers: const {
+                'Content-Type': 'application/json; charset=utf-8',
+                'Accept': 'application/json; charset=utf-8',
+                'User-Agent': 'RiyadiSihi/1.0',
+              },
+              body: utf8.encode(jsonEncode(payload)),
+            )
+            .timeout(Duration(seconds: provider['timeout'] as int));
+
+        if (res.statusCode == 200) {
+          final decoded = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+          final choices = decoded['choices'] as List?;
+          if (choices != null && choices.isNotEmpty) {
+            final msg = (choices[0] as Map<String, dynamic>)['message'] as Map<String, dynamic>?;
+            final raw = (msg?['content'] ?? '').toString();
+            final cleaned = _cleanModelText(raw);
+            if (cleaned.isNotEmpty) return cleaned;
+          }
+        }
+      } catch (_) {
+        // Move immediately to the next free provider.
+      }
+    }
+    return null;
+  }
+
+  static String _cleanModelText(String text) {
+    var out = text.replaceAll(RegExp(r'<think>[\s\S]*?</think>', caseSensitive: false), '');
+    out = out.replaceAll(RegExp(r'<\/?think>', caseSensitive: false), '');
+    return out.trim();
+  }
+
+  static String _normalizeDigits(String s) {
+    const ar = '٠١٢٣٤٥٦٧٨٩';
+    const fa = '۰۱۲۳۴۵۶۷۸۹';
+    var out = s;
+    for (var i = 0; i < 10; i++) {
+      out = out.replaceAll(ar[i], '$i').replaceAll(fa[i], '$i');
+    }
+    return out;
+  }
+
+  static String _normalizeArabic(String s) {
+    return _normalizeDigits(s)
+        .toLowerCase()
+        .replaceAll(RegExp(r'[\u064B-\u065F\u0670]'), '')
+        .replaceAll('أ', 'ا')
+        .replaceAll('إ', 'ا')
+        .replaceAll('آ', 'ا')
+        .replaceAll('ٱ', 'ا')
+        .replaceAll('ى', 'ي')
+        .replaceAll('ة', 'ه')
+        .replaceAll('ؤ', 'و')
+        .replaceAll('ئ', 'ي')
+        .trim();
+  }
+
+  static int _toInt(dynamic v) {
+    if (v is num) return v.round().clamp(0, 10000);
+    if (v is String) {
+      final m = RegExp(r'-?\d+(\.\d+)?').firstMatch(_normalizeDigits(v));
+      if (m != null) {
+        return (double.tryParse(m.group(0)!) ?? 0).round().clamp(0, 10000);
+      }
+    }
+    return 0;
+  }
+
+  static Map<String, dynamic>? _parseNutritionJson(String raw, String fallbackName) {
+    try {
+      var text = raw
+          .replaceAll(RegExp(r'```json', caseSensitive: false), '')
+          .replaceAll('```', '')
+          .trim();
+      final start = text.indexOf('{');
+      final end = text.lastIndexOf('}');
+      if (start == -1 || end <= start) return null;
+      text = text.substring(start, end + 1);
+      final data = jsonDecode(text) as Map<String, dynamic>;
+
+      int cal = 0, prot = 0, carb = 0, fat = 0;
+      final itemSummaries = <String>[];
+      final items = data['items'];
+      if (items is List && items.isNotEmpty) {
+        for (final item in items) {
+          if (item is Map<String, dynamic>) {
+            final ic = _toInt(item['calories']);
+            final ip = _toInt(item['protein']);
+            final ik = _toInt(item['carbs']);
+            final ifat = _toInt(item['fat']);
+            cal += ic;
+            prot += ip;
+            carb += ik;
+            fat += ifat;
+            final iname = (item['name'] ?? '').toString().trim();
+            if (iname.isNotEmpty && ic > 0) {
+              itemSummaries.add('$iname ($ic)');
+            }
+          }
+        }
+      }
+
+      if (cal == 0 && prot == 0 && carb == 0 && fat == 0) {
+        cal = _toInt(data['calories'] ?? data['kcal']);
+        prot = _toInt(data['protein'] ?? data['proteins']);
+        carb = _toInt(data['carbs'] ?? data['carbohydrates']);
+        fat = _toInt(data['fat'] ?? data['fats']);
+      }
+
+      if (cal == 0 && (prot > 0 || carb > 0 || fat > 0)) {
+        cal = (prot * 4) + (carb * 4) + (fat * 9);
+      }
+
+      if (cal <= 0 && prot <= 0 && carb <= 0 && fat <= 0) return null;
+
+      return {
+        'name': fallbackName.isEmpty ? 'وجبة صحية' : fallbackName,
+        'calories': cal,
+        'protein': prot,
+        'carbs': carb,
+        'fat': fat,
+        'source': 'ai',
+        'details': itemSummaries.join(' + '),
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static double _extractGramsMultiplier(String text) {
+    final norm = _normalizeDigits(text).toLowerCase();
+    final kgMatch = RegExp(r'(\d+(?:\.\d+)?)\s*(?:كيلو|كغم|كجم|كج|kg)').firstMatch(norm);
+    if (kgMatch != null) {
+      final kg = double.tryParse(kgMatch.group(1)!) ?? 0;
+      if (kg > 0) return (kg * 1000) / 100.0;
+    }
+    final gMatch = RegExp(r'(\d+(?:\.\d+)?)\s*(?:غرام|جرام|غم|جم|غ|g\b|grams?)').firstMatch(norm);
+    if (gMatch != null) {
+      final g = double.tryParse(gMatch.group(1)!) ?? 0;
+      if (g > 0) return g / 100.0;
+    }
+    final anyNum = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(norm);
+    if (anyNum != null) {
+      final n = double.tryParse(anyNum.group(1)!) ?? 1;
+      if (n >= 20) return n / 100.0;
+      if (n > 0) return n;
+    }
+    return 1.0;
+  }
+
   static Future<Map<String, dynamic>> analyzeFood({required String description, String? imagePath}) async {
     final q = description.trim();
-    if (q.isNotEmpty) {
-      try {
-        final uri = Uri.https('world' '.openfoodfacts.org', '/cgi/search.pl', {
-          'search_terms': q,
-          'search_simple': '1',
-          'action': 'process',
-          'json': '1',
-          'page_size': '1',
-        });
-        final res = await http.get(uri).timeout(const Duration(seconds: 5));
-        if (res.statusCode == 200) {
-          final data = jsonDecode(utf8.decode(res.bodyBytes));
-          final products = data['products'] as List?;
-          if (products != null && products.isNotEmpty) {
-            final nut = products[0]['nutriments'] ?? {};
-            final kcal = (nut['energy-kcal_100g'] ?? nut['energy-kcal'] ?? 0);
+    if (q.isEmpty) {
+      return {
+        'name': 'وجبة صحية',
+        'calories': 0,
+        'protein': 0,
+        'carbs': 0,
+        'fat': 0,
+        'source': 'local',
+        'details': '',
+      };
+    }
+
+    // 1) Free keyless AI with itemized JSON breakdown for exact accuracy.
+    const nutritionPrompt =
+        'You are a certified nutritionist API using USDA and Iraqi/Middle Eastern food composition tables. '
+        'Break down EVERY food item in the user meal separately using accurate cooked portions unless raw is stated '
+        '(reference examples: 1 boiled egg=78 kcal 6P 1C 5F; 1 Iraqi samoon/صمونة عراقية ~90g=250 kcal 8P 50C 2F; '
+        '1 plate Iraqi rice/تمن ~180g cooked=230 kcal 4P 48C 2F; 100g grilled chicken breast=165 kcal 31P 0C 4F; '
+        '1 falafel wrap/لفة فلافل=290 kcal 10P 38C 11F; 1 Iraqi kebab skewer/شيش كباب ~80g=210 kcal 16P 2C 15F; '
+        '1 plate dolma/صحن دولمة ~250g=420 kcal 15P 52C 16F; 1 cup tea/شاي without sugar=2 kcal). '
+        'Respect exact quantities in grams, kg, cups, plates, spoons, or Arabic/Iraqi words (نص=0.5, ربع=0.25, صحنين=2, لفتين=2). '
+        'Return ONLY raw valid JSON with NO markdown and NO extra explanation: '
+        '{"items":[{"name":"item","calories":0,"protein":0,"carbs":0,"fat":0}],"calories":0,"protein":0,"carbs":0,"fat":0}';
+
+    final aiRaw = await chatCompletion(
+      messages: [
+        {'role': 'system', 'content': nutritionPrompt},
+        {'role': 'user', 'content': _normalizeDigits(q)},
+      ],
+      temperature: 0.1,
+      forNutritionJson: true,
+    );
+    if (aiRaw != null) {
+      final parsed = _parseNutritionJson(aiRaw, q);
+      if (parsed != null) return parsed;
+    }
+
+    // 2) OpenFoodFacts fallback with strict UTF-8 decoding and quantity scaling.
+    try {
+      final uri = Uri.https('world.openfoodfacts.org', '/cgi/search.pl', {
+        'search_terms': q,
+        'search_simple': '1',
+        'action': 'process',
+        'json': '1',
+        'page_size': '3',
+      });
+      final res = await http.get(
+        uri,
+        headers: const {
+          'Accept': 'application/json; charset=utf-8',
+          'User-Agent': 'RiyadiSihi/1.0 (healthy-fitness-app)',
+        },
+      ).timeout(const Duration(seconds: 6));
+      if (res.statusCode == 200) {
+        final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+        final products = data['products'] as List?;
+        if (products != null && products.isNotEmpty) {
+          final factor = _extractGramsMultiplier(q).clamp(0.1, 20.0);
+          for (final p in products) {
+            final nut = (p is Map<String, dynamic>) ? (p['nutriments'] as Map<String, dynamic>? ?? {}) : <String, dynamic>{};
+            final kcal = nut['energy-kcal_100g'] ?? nut['energy-kcal'];
             if (kcal is num && kcal > 0) {
+              final prodName = (p['product_name_ar'] ?? p['product_name'] ?? q).toString().trim();
               return {
                 'name': q,
-                'calories': kcal.round(),
-                'protein': ((nut['proteins_100g'] ?? 0) as num).round(),
-                'carbs': ((nut['carbohydrates_100g'] ?? 0) as num).round(),
-                'fat': ((nut['fat_100g'] ?? 0) as num).round(),
+                'calories': (kcal * factor).round(),
+                'protein': (((nut['proteins_100g'] ?? 0) as num) * factor).round(),
+                'carbs': (((nut['carbohydrates_100g'] ?? 0) as num) * factor).round(),
+                'fat': (((nut['fat_100g'] ?? 0) as num) * factor).round(),
+                'source': 'openfoodfacts',
+                'details': '$prodName (×${factor.toStringAsFixed(1)} لكل 100غ)',
               };
             }
           }
         }
-      } catch (_) {}
-    }
+      }
+    } catch (_) {}
+
+    // 3) Smart local Iraqi & Arabic nutrition database fallback (instant & offline).
     return _instantCalculate(q);
   }
 
+  static double _parseLocalQuantity(String beforeText, bool isPer100gUnit) {
+    final clean = beforeText.trim();
+    if (clean.isEmpty) return 1.0;
+
+    final words = clean.split(RegExp(r'\s+'));
+    final tail = words.length >= 2 ? '${words[words.length - 2]} ${words.last}' : words.last;
+    final last = words.last;
+
+    // Explicit kg / g units right before the food name.
+    final kgM = RegExp(r'(\d+(?:\.\d+)?)\s*(?:كيلو|كغم|كجم|كج|kg)$').firstMatch(tail);
+    if (kgM != null) {
+      final kg = double.tryParse(kgM.group(1)!) ?? 1;
+      return isPer100gUnit ? kg * 10.0 : kg * 5.0;
+    }
+    final gM = RegExp(r'(\d+(?:\.\d+)?)\s*(?:غرام|جرام|غم|جم|غ|g)$').firstMatch(tail);
+    if (gM != null) {
+      final g = double.tryParse(gM.group(1)!) ?? 100;
+      return isPer100gUnit ? g / 100.0 : g / 100.0;
+    }
+
+    // Numeric value directly before item.
+    final numM = RegExp(r'(\d+(?:\.\d+)?)$').firstMatch(last);
+    if (numM != null) {
+      final n = double.tryParse(numM.group(1)!) ?? 1;
+      if (n >= 20 && isPer100gUnit) return n / 100.0;
+      return n > 0 ? n : 1.0;
+    }
+    if (words.length >= 2) {
+      final prevNum = RegExp(r'^(\d+(?:\.\d+)?)$').firstMatch(words[words.length - 2]);
+      if (prevNum != null) {
+        final n = double.tryParse(prevNum.group(1)!) ?? 1;
+        if (n >= 20 && isPer100gUnit) return n / 100.0;
+        return n > 0 ? n : 1.0;
+      }
+    }
+
+    // Arabic & Iraqi fraction / dual / count words.
+    if (tail.contains('نصف') || tail.contains('نص ')) return 0.5;
+    if (last == 'نص' || last == 'نصف') return 0.5;
+    if (tail.contains('ربع')) return 0.25;
+    if (tail.contains('ثلث')) return 0.33;
+    if (tail.contains('ثلاث ارباع') || tail.contains('ثلاثه ارباع')) return 0.75;
+    if (RegExp(r'(قطعتين|حبتين|صحنين|لفتين|شيشين|بيضتين|صمونتين|خبزتين|كوبين|كاسين|ملعقتين|معلقتين|اثنين|اثنتين|ثنين)').hasMatch(tail)) {
+      return 2.0;
+    }
+    if (tail.contains('ثلاث') || tail.contains('تلت')) return 3.0;
+    if (tail.contains('اربع')) return 4.0;
+    if (tail.contains('خمس')) return 5.0;
+    if (tail.contains('ست ') || last == 'ست' || last == 'سته') return 6.0;
+    if (tail.contains('سبع')) return 7.0;
+    if (tail.contains('ثمان')) return 8.0;
+    if (tail.contains('تسع')) return 9.0;
+    if (tail.contains('عشر')) return 10.0;
+    if (tail.contains('واحد') || tail.contains('واحده')) return 1.0;
+    return 1.0;
+  }
+
   static Map<String, dynamic> _instantCalculate(String text) {
-    final db = <String, List<int>>{
-      'فطائر': List.of({230, 11, 25, 9}),
-      'فطيرة': List.of({230, 11, 25, 9}),
-      'تفاح': List.of({52, 0, 14, 0}),
-      'موز': List.of({89, 1, 23, 0}),
-      'برتقال': List.of({47, 1, 12, 0}),
-      'تمن': List.of({130, 3, 28, 0}),
-      'رز': List.of({130, 3, 28, 0}),
-      'دجاج': List.of({165, 31, 0, 4}),
-      'صدر': List.of({165, 31, 0, 4}),
-      'لحم': List.of({250, 26, 0, 15}),
-      'كباب': List.of({260, 20, 4, 18}),
-      'دولمة': List.of({180, 7, 22, 7}),
-      'برياني': List.of({290, 12, 38, 10}),
-      'تشريب': List.of({320, 22, 30, 12}),
-      'فلافل': List.of({57, 2, 5, 3}),
-      'شاورما': List.of({420, 28, 35, 18}),
-      'سمك': List.of({206, 22, 0, 12}),
-      'بيض': List.of({78, 6, 1, 5}),
-      'خبز': List.of({265, 9, 49, 3}),
-      'صمون': List.of({280, 9, 54, 2}),
-      'شوفان': List.of({150, 5, 27, 3}),
-      'حليب': List.of({61, 3, 5, 3}),
-      'لبن': List.of({59, 4, 5, 3}),
-      'جبن': List.of({113, 7, 1, 9}),
-      'تمر': List.of({28, 0, 7, 0}),
-      'سلطة': List.of({35, 1, 7, 0}),
-      'بطاطا': List.of({87, 2, 20, 0}),
-      'بيتزا': List.of({266, 11, 33, 10}),
-      'برغر': List.of({295, 17, 24, 14}),
+    // Values: [calories, protein, carbs, fat, per100gFlag (1 = per 100g, 0 = per piece/serving)]
+    const rawDb = <String, List<int>>{
+      // أكلات عراقية تقليدية
+      'لفة فلافل': [290, 10, 38, 11, 0],
+      'لفة شاورما': [430, 27, 38, 19, 0],
+      'لفة كص': [430, 27, 38, 19, 0],
+      'لفة كباب': [410, 22, 42, 16, 0],
+      'شيش كباب': [210, 16, 2, 15, 0],
+      'شيش تكة': [190, 22, 1, 11, 0],
+      'تكة دجاج': [165, 25, 1, 6, 0],
+      'كباب عراقي': [240, 18, 3, 17, 1],
+      'كباب دجاج': [195, 21, 3, 11, 1],
+      'دجاج شوي': [215, 27, 0, 11, 1],
+      'دجاج مشوي': [215, 27, 0, 11, 1],
+      'صدر دجاج': [165, 31, 0, 4, 1],
+      'فخذ دجاج': [209, 26, 0, 11, 1],
+      'سمك مسكوف': [215, 23, 0, 13, 1],
+      'مسكوف': [215, 23, 0, 13, 1],
+      'دولمة': [380, 13, 46, 15, 0],
+      'برياني': [340, 14, 46, 11, 0],
+      'مقلوبة': [320, 14, 42, 10, 0],
+      'تشريب لحم': [360, 24, 32, 15, 0],
+      'تشريب دجاج': [300, 24, 28, 10, 0],
+      'تشريب': [320, 22, 30, 12, 0],
+      'باجة': [480, 32, 24, 28, 0],
+      'قوزي': [520, 34, 45, 22, 0],
+      'تبسي': [240, 10, 22, 12, 0],
+      'كبة برغل': [175, 8, 22, 6, 0],
+      'كبة تمن': [165, 7, 24, 5, 0],
+      'كبة حلب': [165, 7, 24, 5, 0],
+      'كبة': [170, 7, 22, 6, 0],
+      'معلاق': [175, 24, 4, 6, 1],
+      'كاهي': [310, 5, 34, 17, 0],
+      'قيمر': [280, 4, 4, 28, 1],
+      'صمونة عراقية': [250, 8, 50, 2, 0],
+      'صمون': [250, 8, 50, 2, 0],
+      'خبز تنور': [240, 8, 48, 2, 0],
+      'خبز اسمر': [210, 8, 40, 2, 0],
+      'خبز': [240, 8, 48, 2, 0],
+      'مرق فاصوليا': [180, 9, 26, 4, 0],
+      'مرق بامية': [160, 6, 18, 7, 0],
+      'مرق سبزي': [190, 10, 16, 10, 0],
+      'مرق عدس': [175, 11, 28, 2, 0],
+      'شوربة عدس': [175, 11, 28, 2, 0],
+      'باقلاء بالدهن': [340, 14, 38, 14, 0],
+      'باقلاء': [140, 10, 22, 1, 0],
+      'تمن عراقي': [230, 4, 48, 2, 0],
+      'تمن': [230, 4, 48, 2, 0],
+      'رز': [220, 4, 46, 1, 0],
+      'برغل': [155, 5, 32, 1, 0],
+      'فلافل': [57, 2, 5, 3, 0],
+      'شاورما': [420, 28, 35, 18, 0],
+      'كص': [420, 28, 35, 18, 0],
+      'حمص بطحينة': [175, 8, 15, 10, 1],
+      'حمص': [164, 9, 27, 3, 1],
+      'عدس': [116, 9, 20, 0, 1],
+      'فاصوليا': [127, 9, 23, 1, 1],
+      // لحوم وبروتينات
+      'تونة': [130, 28, 0, 2, 1],
+      'دجاج': [165, 31, 0, 4, 1],
+      'صدر': [165, 31, 0, 4, 1],
+      'لحم': [250, 26, 0, 15, 1],
+      'كباب': [240, 18, 3, 17, 1],
+      'سمك': [206, 22, 0, 12, 1],
+      'روبيان': [99, 24, 0, 1, 1],
+      'بيض مسلوق': [78, 6, 1, 5, 0],
+      'بيض مقلي': [102, 6, 1, 8, 0],
+      'بيض': [78, 6, 1, 5, 0],
+      'مخلمة': [245, 16, 8, 17, 0],
+      // ألبان وفطور
+      'شوفان': [150, 5, 27, 3, 0],
+      'حليب': [122, 6, 10, 6, 0],
+      'لبن': [120, 8, 10, 5, 0],
+      'زبادي يوناني': [100, 17, 6, 1, 0],
+      'زبادي': [110, 8, 9, 4, 0],
+      'جبن': [98, 6, 1, 8, 0],
+      'لبنة': [110, 5, 3, 9, 0],
+      'زبدة الفول': [94, 4, 3, 8, 0],
+      'زبدة': [102, 0, 0, 12, 0],
+      'عسل': [64, 0, 17, 0, 0],
+      'راشي': [90, 3, 3, 8, 0],
+      'دبس': [60, 0, 15, 0, 0],
+      // فواكه وخضار ونشويات
+      'تفاح': [95, 0, 25, 0, 0],
+      'موز': [105, 1, 27, 0, 0],
+      'برتقال': [62, 1, 15, 0, 0],
+      'ركي': [46, 1, 12, 0, 1],
+      'بطيخ': [46, 1, 12, 0, 1],
+      'عنب': [69, 1, 18, 0, 1],
+      'رمان': [83, 2, 19, 1, 1],
+      'تمر': [28, 0, 7, 0, 0],
+      'خيار': [16, 1, 4, 0, 1],
+      'طماطة': [22, 1, 5, 0, 1],
+      'طماطم': [22, 1, 5, 0, 1],
+      'سلطة': [65, 2, 11, 2, 0],
+      'بطاطا مقلية': [312, 4, 41, 15, 1],
+      'بطاطا': [93, 2, 21, 0, 1],
+      'معكرونة': [220, 8, 43, 1, 0],
+      'مكرونة': [220, 8, 43, 1, 0],
+      'اندومي': [380, 8, 54, 14, 0],
+      // وجبات سريعة ومشروبات
+      'بيتزا': [266, 11, 33, 10, 0],
+      'برغر': [350, 18, 30, 17, 0],
+      'همبركر': [350, 18, 30, 17, 0],
+      'فطيرة': [230, 11, 25, 9, 0],
+      'فطائر': [230, 11, 25, 9, 0],
+      'كليجة': [140, 2, 19, 6, 0],
+      'بقلاوة': [180, 3, 20, 10, 0],
+      'شاي': [15, 0, 4, 0, 0],
+      'قهوة': [5, 0, 1, 0, 0],
+      'بيبسي': [140, 0, 36, 0, 0],
+      'عصير': [110, 1, 26, 0, 0],
+      'مكسرات': [175, 5, 6, 15, 0],
+      'لوز': [164, 6, 6, 14, 0],
+      'جوز': [185, 4, 4, 18, 0],
+      'زيت زيتون': [119, 0, 0, 14, 0],
+      'زيت': [120, 0, 0, 14, 0],
+      'بروتين': [120, 24, 3, 1, 0],
     };
 
+    var working = _normalizeArabic(text);
+    // Sort keys longest-first so compound dishes match before single words (prevents double counting).
+    final entries = rawDb.entries
+        .map((e) => MapEntry(_normalizeArabic(e.key), MapEntry(e.key, e.value)))
+        .toList()
+      ..sort((a, b) => b.key.length.compareTo(a.key.length));
+
     int cal = 0, prot = 0, carb = 0, fat = 0;
-    db.forEach((key, vals) {
-      if (text.contains(key)) {
-        double qty = 1.0;
-        final idx = text.indexOf(key);
-        final before = text.substring(0, idx).trim();
-        final words = before.split(RegExp(r'\s+'));
-        final prev = words.isNotEmpty ? words.last : '';
-        final numMatch = RegExp(r'(\d+(\.\d+)?)').firstMatch(prev);
-        if (numMatch != null) {
-          double n = double.parse(numMatch.group(1)!);
-          qty = n >= 20 ? (n / 100.0) : n;
-        } else if (prev.contains('قطعتين') || prev.contains('حبتين') || prev.contains('اثنين')) {
-          qty = 2.0;
-        } else if (prev.contains('نصف') || prev.contains('نص')) {
-          qty = 0.5;
-        } else if (prev.contains('ربع')) {
-          qty = 0.25;
-        } else if (prev.contains('ثلاث')) {
-          qty = 3.0;
-        } else if (prev.contains('اربع') || prev.contains('أربع')) {
-          qty = 4.0;
-        } else if (prev.contains('خمس')) {
-          qty = 5.0;
-        }
-        cal += (vals[0] * qty).round();
-        prot += (vals[1] * qty).round();
-        carb += (vals[2] * qty).round();
-        fat += (vals[3] * qty).round();
-      }
-    });
+    final matched = <String>[];
+
+    for (final entry in entries) {
+      final normKey = entry.key;
+      final displayKey = entry.value.key;
+      final vals = entry.value.value;
+      final idx = working.indexOf(normKey);
+      if (idx == -1) continue;
+
+      final before = working.substring(0, idx);
+      final qty = _parseLocalQuantity(before, vals[4] == 1);
+      final itemCal = (vals[0] * qty).round();
+      cal += itemCal;
+      prot += (vals[1] * qty).round();
+      carb += (vals[2] * qty).round();
+      fat += (vals[3] * qty).round();
+      matched.add('$displayKey ($itemCal)');
+
+      // Mask matched span so shorter overlapping keywords are not double counted.
+      working = working.replaceRange(idx, idx + normKey.length, ' ' * normKey.length);
+    }
 
     if (cal == 0) {
-      cal = 175;
-      prot = 9;
-      carb = 22;
-      fat = 5;
+      cal = 185;
+      prot = 10;
+      carb = 24;
+      fat = 6;
     }
-    return {'name': text.isEmpty ? 'وجبة صحية' : text, 'calories': cal, 'protein': prot, 'carbs': carb, 'fat': fat};
+
+    return {
+      'name': text.isEmpty ? 'وجبة صحية' : text,
+      'calories': cal,
+      'protein': prot,
+      'carbs': carb,
+      'fat': fat,
+      'source': 'local',
+      'details': matched.join(' + '),
+    };
   }
 }
 
@@ -1942,66 +2517,144 @@ class AIChatSheet extends StatefulWidget {
 
 class _AIChatSheetState extends State<AIChatSheet> {
   final _msgCtrl = TextEditingController();
+  final _scrollCtrl = ScrollController();
   final List<Map<String, String>> _messages = [];
   bool _loading = false;
 
   @override
   void initState() {
     super.initState();
-    _messages.add({
-      'role': 'ai',
-      'text': widget.isArabic
-          ? 'أهلاً بك في مساعد (برنامج رياضي صحي) الذكي! 🤖 اسألني عن أي موضوع عام، معلومة، أكلة، أو جدول تمارين ودايت!'
-          : 'Welcome to Smart Fitness AI! Ask me anything.'
+    _resetChat();
+  }
+
+  void _resetChat() {
+    _messages
+      ..clear()
+      ..add({
+        'role': 'ai',
+        'text': widget.isArabic
+            ? 'هلا بيك كابتن! أني المساعد الذكي الشامل لتطبيق (برنامج رياضي صحي) 🤖\nاسألني أي سؤال عام، علمي، رياضي، دايت، تمارين، أو سعرات أي أكلة عراقية وعربية… وأجاوبك بحرية وبلهجتنا العراقية! بدون أي مفتاح API.'
+            : 'Welcome to Smart Fitness AI! Ask me any general, fitness, workout, or nutrition question freely — no API key needed.',
+      });
+  }
+
+  @override
+  void dispose() {
+    _msgCtrl.dispose();
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollCtrl.hasClients) {
+        _scrollCtrl.animateTo(
+          _scrollCtrl.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOut,
+        );
+      }
     });
   }
 
-  Future<void> _sendMessage() async {
-    final text = _msgCtrl.text.trim();
-    if (text.isEmpty) return;
-    setState(() {
-      _messages.add({'role': 'user', 'text': text});
-      _msgCtrl.clear();
-      _loading = true;
-    });
+  List<Map<String, String>> _buildConversationMessages() {
+    final sysPrompt = widget.isArabic
+        ? 'أنت المساعد الذكي الشامل والمدرب الرياضي والغذائي لتطبيق "برنامج رياضي صحي" (تصميم وتطوير م. هيثم طاهر حبيب). '
+            'بيانات المستخدم الحالية: ${widget.userContext}\n'
+            'القواعد:\n'
+            '- جاوب بحرية تامة على أي سؤال: عام، علمي، تاريخي، تقني، حياتي، رياضي، تمارين، أو تغذية.\n'
+            '- احجي باللغة العربية وبلهجة عراقية بغدادية واضحة ولطيفة ومهذبة (مثل: شلونك، شنو، شكد، تكدر، زين، خوش، كابتن) وتجنب الكلمات المصرية مثل (عشان، متزودش، بتاع). إذا طلب المستخدم الفصحى أو كتب بالإنكليزي فجاوبه بنفس اللغة.\n'
+            '- إذا سأل عن أكلة أو سعرات، انطيه تقدير دقيق للسعرات والبروتين والكارب والدهون.\n'
+            '- إذا سأل عن خطته اليومية أو وزنه، استخدم بيانات المستخدم أعلاه بشكل مفيد.\n'
+            '- خلي الرد واضح ومرتب ومباشر بدون رموز ماركداون معقدة (استخدم نقاط • بسيطة عند الحاجة).'
+        : 'You are the comprehensive AI assistant and fitness/nutrition coach for the "Healthy Fitness App" (by Eng. Haitham Taher Habib). '
+            'Current user context: ${widget.userContext}. '
+            'Answer any general, science, fitness, workout, or nutrition question freely, accurately, and concisely.';
 
-    String reply = '';
+    final history = <Map<String, String>>[
+      {'role': 'system', 'content': sysPrompt},
+    ];
+    final recent = _messages.length > 10 ? _messages.sublist(_messages.length - 10) : _messages;
+    for (final m in recent) {
+      final role = m['role'] == 'user' ? 'user' : 'assistant';
+      final content = (m['text'] ?? '').trim();
+      if (content.isNotEmpty) {
+        history.add({'role': role, 'content': content});
+      }
+    }
+    return history;
+  }
+
+  Future<String?> _searchWikipediaFallback(String query) async {
     try {
-      final uri = Uri.https('ar' '.wikipedia.org', '/w/api.php', {
+      final host = widget.isArabic ? 'ar.wikipedia.org' : 'en.wikipedia.org';
+      final uri = Uri.https(host, '/w/api.php', {
         'action': 'query',
         'list': 'search',
-        'srsearch': text,
+        'srsearch': query,
         'format': 'json',
         'srlimit': '1',
       });
-      final res = await http.get(uri).timeout(const Duration(seconds: 6));
+      final res = await http.get(
+        uri,
+        headers: const {'User-Agent': 'RiyadiSihi/1.0'},
+      ).timeout(const Duration(seconds: 6));
       if (res.statusCode == 200) {
-        final data = jsonDecode(utf8.decode(res.bodyBytes));
+        final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
         final hits = data['query']?['search'] as List?;
         if (hits != null && hits.isNotEmpty) {
-          final title = hits[0]['title'];
-          final sumUri = Uri.https('ar' '.wikipedia.org', '/api/rest_v1/page/summary/$title');
-          final sumRes = await http.get(sumUri).timeout(const Duration(seconds: 6));
+          final title = (hits[0]['title'] ?? '').toString();
+          final sumUri = Uri.https(host, '/api/rest_v1/page/summary/${Uri.encodeComponent(title)}');
+          final sumRes = await http.get(
+            sumUri,
+            headers: const {'User-Agent': 'RiyadiSihi/1.0'},
+          ).timeout(const Duration(seconds: 6));
           if (sumRes.statusCode == 200) {
-            final sumData = jsonDecode(utf8.decode(sumRes.bodyBytes));
+            final sumData = jsonDecode(utf8.decode(sumRes.bodyBytes)) as Map<String, dynamic>;
             final extract = (sumData['extract'] ?? '').toString().trim();
             if (extract.isNotEmpty) {
-              reply = '🌐 $title:\n$extract';
+              return '🌐 $title:\n$extract';
             }
           }
         }
       }
     } catch (_) {}
+    return null;
+  }
 
-    if (reply.isEmpty) {
-      reply = '💪 بناءً على بياناتك (${widget.userContext}): التزم بسعراتك اليومية، ركّز على البروتين في كل وجبة، واشرب 3 لتر ماء يومياً.';
-    }
+  Future<void> _sendMessage() async {
+    final text = _msgCtrl.text.trim();
+    if (text.isEmpty || _loading) return;
+    setState(() {
+      _messages.add({'role': 'user', 'text': text});
+      _msgCtrl.clear();
+      _loading = true;
+    });
+    _scrollToBottom();
+
+    // 1) Primary: real free keyless AI with conversation memory & Iraqi Arabic prompt.
+    String? reply = await SmartNutritionEngine.chatCompletion(
+      messages: _buildConversationMessages(),
+      temperature: 0.65,
+      forNutritionJson: false,
+    );
+
+    // 2) Online fallback: Wikipedia summary if AI servers are temporarily unreachable.
+    reply ??= await _searchWikipediaFallback(text);
+
+    // 3) Offline fallback: friendly local Iraqi/Arabic guidance using user's profile.
+    reply ??= widget.isArabic
+        ? 'كابتن، يبدو الإنترنت ضعيف هسة أو الخدمة مشغولة لحظياً 🙏\n'
+            'جرّب تعيد سؤالك بعد شوية.\n'
+            'وحسب بياناتك الحالية (${widget.userContext}): التزم بالبروتين بكل وجبة، قلل السكريات، واشرب مي زين طول اليوم!'
+        : 'Connection seems unavailable right now. Please retry shortly! Based on your profile (${widget.userContext}), prioritize protein and stay hydrated.';
 
     if (mounted) {
       setState(() {
-        _messages.add({'role': 'ai', 'text': reply});
+        _messages.add({'role': 'ai', 'text': reply!});
         _loading = false;
       });
+      _scrollToBottom();
     }
   }
 
@@ -2010,49 +2663,84 @@ class _AIChatSheetState extends State<AIChatSheet> {
     return Directionality(
       textDirection: widget.isArabic ? TextDirection.rtl : TextDirection.ltr,
       child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom + 12, left: 16, right: 16, top: 16),
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom + 12, left: 16, right: 16, top: 14),
         child: SizedBox(
-          height: MediaQuery.of(context).size.height * 0.72,
+          height: MediaQuery.of(context).size.height * 0.76,
           child: Column(
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Icon(Icons.smart_toy_rounded, color: Color(0xFF00E676)),
-                  const Text('المساعد الذكي الشامل 🤖', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.isArabic ? 'المساعد الذكي الشامل 🤖' : 'Smart AI Assistant 🤖',
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          widget.isArabic ? 'ذكاء اصطناعي حر • عربي وعراقي • بدون مفتاح API' : 'Free live AI • No API key required',
+                          style: const TextStyle(fontSize: 11, color: Color(0xFF00E676)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: widget.isArabic ? 'محادثة جديدة' : 'New chat',
+                    icon: const Icon(Icons.refresh_rounded, color: Colors.white70),
+                    onPressed: _loading ? null : () => setState(_resetChat),
+                  ),
                   IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
                 ],
               ),
               const Divider(color: Colors.white12),
               Expanded(
                 child: ListView.builder(
+                  controller: _scrollCtrl,
                   itemCount: _messages.length,
                   itemBuilder: (ctx, i) {
-                    bool isUser = _messages[i]['role'] == 'user';
+                    final isUser = _messages[i]['role'] == 'user';
+                    final msgText = _messages[i]['text'] ?? '';
                     return Align(
-                      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+                      alignment: isUser ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
                       child: Container(
+                        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.80),
                         margin: const EdgeInsets.symmetric(vertical: 5),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: isUser ? const Color(0xFF00E676).withOpacity(0.2) : const Color(0xFF252830),
+                          color: isUser ? const Color(0xFF00E676).withValues(alpha: 0.2) : const Color(0xFF252830),
                           borderRadius: BorderRadius.circular(16),
+                          border: isUser ? Border.all(color: const Color(0xFF00E676).withValues(alpha: 0.35)) : null,
                         ),
-                        child: Text(_messages[i]['text'] ?? '', style: const TextStyle(fontSize: 13, height: 1.4)),
+                        child: isUser
+                            ? Text(msgText, style: const TextStyle(fontSize: 13.5, height: 1.45))
+                            : SelectableText(msgText, style: const TextStyle(fontSize: 13.5, height: 1.45)),
                       ),
                     );
                   },
                 ),
               ),
-              if (_loading) const LinearProgressIndicator(color: Color(0xFF00E676)),
+              if (_loading) ...[
+                const SizedBox(height: 4),
+                const LinearProgressIndicator(color: Color(0xFF00E676), backgroundColor: Colors.white10),
+                const SizedBox(height: 4),
+                Text(
+                  widget.isArabic ? 'جاري التفكير والرد...' : 'Thinking...',
+                  style: const TextStyle(fontSize: 11, color: Colors.white60),
+                ),
+              ],
               const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
                     child: TextField(
                       controller: _msgCtrl,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _sendMessage(),
                       decoration: InputDecoration(
-                        hintText: widget.isArabic ? 'ابحث واسأل عن أي شيء...' : 'Ask anything...',
+                        hintText: widget.isArabic ? 'اسأل عن أي شيء بالعراقي أو الفصحى...' : 'Ask anything...',
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                         isDense: true,
                       ),
@@ -2060,12 +2748,339 @@ class _AIChatSheetState extends State<AIChatSheet> {
                   ),
                   const SizedBox(width: 8),
                   CircleAvatar(
-                    backgroundColor: const Color(0xFF00E676),
-                    child: IconButton(icon: const Icon(Icons.send, color: Colors.black), onPressed: _sendMessage),
+                    backgroundColor: _loading ? Colors.grey.shade700 : const Color(0xFF00E676),
+                    child: IconButton(
+                      icon: const Icon(Icons.send, color: Colors.black),
+                      onPressed: _loading ? null : _sendMessage,
+                    ),
                   ),
                 ],
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class OnboardingScreen extends StatefulWidget {
+  final bool isArabic;
+  final VoidCallback onToggleLanguage;
+  final Future<void> Function({
+    required String name,
+    required String gender,
+    required int age,
+    required double height,
+    required double currentWeight,
+    required double targetWeight,
+    required String activityLevel,
+    required int targetCal,
+    required int targetProtein,
+    required int targetCarbs,
+    required int targetFat,
+  }) onComplete;
+
+  const OnboardingScreen({
+    super.key,
+    required this.isArabic,
+    required this.onToggleLanguage,
+    required this.onComplete,
+  });
+
+  @override
+  State<OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+class _OnboardingScreenState extends State<OnboardingScreen> {
+  final _nameC = TextEditingController();
+  final _ageC = TextEditingController();
+  final _heightC = TextEditingController();
+  final _weightC = TextEditingController();
+  final _targetWeightC = TextEditingController();
+
+  String _gender = 'male';
+  String _activity = 'خفيف';
+  bool _saving = false;
+
+  String t(String ar, String en) => widget.isArabic ? ar : en;
+
+  @override
+  void dispose() {
+    _nameC.dispose();
+    _ageC.dispose();
+    _heightC.dispose();
+    _weightC.dispose();
+    _targetWeightC.dispose();
+    super.dispose();
+  }
+
+  String _normNum(String s) {
+    const ar = '٠١٢٣٤٥٦٧٨٩';
+    const fa = '۰۱۲۳۴۵۶۷۸۹';
+    var out = s.trim();
+    for (var i = 0; i < 10; i++) {
+      out = out.replaceAll(ar[i], '$i').replaceAll(fa[i], '$i');
+    }
+    return out.replaceAll(',', '.');
+  }
+
+  double _activityFactor(String level) {
+    switch (level) {
+      case 'خامل':
+        return 1.15;
+      case 'متوسط':
+        return 1.38;
+      case 'عالي':
+        return 1.50;
+      default:
+        return 1.25;
+    }
+  }
+
+  Future<void> _submit() async {
+    final name = _nameC.text.trim();
+    final age = int.tryParse(_normNum(_ageC.text)) ?? 0;
+    final height = double.tryParse(_normNum(_heightC.text)) ?? 0.0;
+    final weight = double.tryParse(_normNum(_weightC.text)) ?? 0.0;
+    final targetWeight = double.tryParse(_normNum(_targetWeightC.text)) ?? 0.0;
+
+    if (name.isEmpty) {
+      _showErr(t('يرجى إدخال اسمك أولاً', 'Please enter your name'));
+      return;
+    }
+    if (age < 10 || age > 100) {
+      _showErr(t('يرجى إدخال عمر صحيح (10 - 100)', 'Please enter a valid age (10 - 100)'));
+      return;
+    }
+    if (height < 100 || height > 250) {
+      _showErr(t('يرجى إدخال الطول بالسنتيمتر (100 - 250)', 'Please enter height in cm (100 - 250)'));
+      return;
+    }
+    if (weight < 25 || weight > 300 || targetWeight < 25 || targetWeight > 300) {
+      _showErr(t('يرجى إدخال الوزن الحالي والهدف بشكل صحيح', 'Please enter valid current & goal weights'));
+      return;
+    }
+
+    setState(() => _saving = true);
+    final bmr = (10 * weight) + (6.25 * height) - (5 * age) + (_gender == 'male' ? 5 : -161);
+    final maintain = bmr * _activityFactor(_activity);
+    double factor = 1.0;
+    if (targetWeight < weight - 0.5) {
+      factor = 0.78;
+    } else if (targetWeight > weight + 0.5) {
+      factor = 1.15;
+    }
+    final targetCal = (maintain * factor).round().clamp(1100, 5000);
+    final targetProtein = ((targetCal * 0.30) / 4).round();
+    final targetCarbs = ((targetCal * 0.42) / 4).round();
+    final targetFat = ((targetCal * 0.28) / 9).round();
+
+    await widget.onComplete(
+      name: name,
+      gender: _gender,
+      age: age,
+      height: height,
+      currentWeight: weight,
+      targetWeight: targetWeight,
+      activityLevel: _activity,
+      targetCal: targetCal,
+      targetProtein: targetProtein,
+      targetCarbs: targetCarbs,
+      targetFat: targetFat,
+    );
+  }
+
+  void _showErr(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg), backgroundColor: Colors.redAccent),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: widget.isArabic ? TextDirection.rtl : TextDirection.ltr,
+      child: Scaffold(
+        backgroundColor: const Color(0xFF0E0F12),
+        appBar: AppBar(
+          backgroundColor: const Color(0xFF0E0F12),
+          elevation: 0,
+          title: Text(t('إعداد ملفك الشخصي', 'Setup Your Profile'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+          centerTitle: true,
+          actions: [
+            TextButton(
+              onPressed: widget.onToggleLanguage,
+              child: Text(widget.isArabic ? 'EN' : 'عربي', style: const TextStyle(color: Color(0xFF00E676), fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: ClipOval(
+                    child: Image.asset('logo.jpg', width: 88, height: 88, fit: BoxFit.cover),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  t('أهلاً بك في برنامج رياضي صحي 💪', 'Welcome to Healthy Fitness App 💪'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  t('أدخل بياناتك الخاصة لنحسب لك سعراتك وخطتك اليومية بدقة (كل الحقول تبدأ فارغة وبياناتك محفوظة على جهازك فقط).', 'Enter your own details so we can calculate your daily calories & plan accurately (saved locally on your device).'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12.5, color: Colors.white70, height: 1.4),
+                ),
+                const SizedBox(height: 20),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1A1C20),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Column(
+                    children: [
+                      TextField(
+                        controller: _nameC,
+                        textInputAction: TextInputAction.next,
+                        decoration: InputDecoration(
+                          labelText: t('الاسم', 'Your Name'),
+                          prefixIcon: const Icon(Icons.person_outline, color: Color(0xFF00E676)),
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ChoiceChip(
+                              label: Center(child: Text(t('ذكر 👨', 'Male 👨'))),
+                              selected: _gender == 'male',
+                              selectedColor: const Color(0xFF00E676),
+                              labelStyle: TextStyle(color: _gender == 'male' ? Colors.black : Colors.white, fontWeight: FontWeight.bold),
+                              onSelected: (_) => setState(() => _gender = 'male'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: ChoiceChip(
+                              label: Center(child: Text(t('أنثى 👩', 'Female 👩'))),
+                              selected: _gender == 'female',
+                              selectedColor: const Color(0xFF00E676),
+                              labelStyle: TextStyle(color: _gender == 'female' ? Colors.black : Colors.white, fontWeight: FontWeight.bold),
+                              onSelected: (_) => setState(() => _gender = 'female'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _ageC,
+                              keyboardType: TextInputType.number,
+                              textInputAction: TextInputAction.next,
+                              decoration: InputDecoration(
+                                labelText: t('العمر (سنة)', 'Age'),
+                                border: const OutlineInputBorder(),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextField(
+                              controller: _heightC,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              textInputAction: TextInputAction.next,
+                              decoration: InputDecoration(
+                                labelText: t('الطول (سم)', 'Height (cm)'),
+                                border: const OutlineInputBorder(),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _weightC,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              textInputAction: TextInputAction.next,
+                              decoration: InputDecoration(
+                                labelText: t('الوزن الحالي (كج)', 'Current Weight (kg)'),
+                                border: const OutlineInputBorder(),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextField(
+                              controller: _targetWeightC,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              textInputAction: TextInputAction.done,
+                              decoration: InputDecoration(
+                                labelText: t('الوزن المستهدف (كج)', 'Goal Weight (kg)'),
+                                border: const OutlineInputBorder(),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      DropdownButtonFormField<String>(
+                        value: _activity,
+                        decoration: InputDecoration(
+                          labelText: t('مستوى النشاط اليومي', 'Activity Level'),
+                          border: const OutlineInputBorder(),
+                        ),
+                        items: [
+                          DropdownMenuItem(value: 'خامل', child: Text(t('خامل (عمل مكتبي)', 'Sedentary'))),
+                          DropdownMenuItem(value: 'خفيف', child: Text(t('خفيف (1-3 أيام أسبوعياً)', 'Light (1-3 days/week)'))),
+                          DropdownMenuItem(value: 'متوسط', child: Text(t('متوسط (3-5 أيام أسبوعياً)', 'Moderate (3-5 days/week)'))),
+                          DropdownMenuItem(value: 'عالي', child: Text(t('عالي (تمرين يومي)', 'Active (Daily)'))),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) setState(() => _activity = v);
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF00E676),
+                    foregroundColor: Colors.black,
+                    minimumSize: const Size(double.infinity, 52),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: _saving ? null : _submit,
+                  icon: _saving
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black))
+                      : const Icon(Icons.rocket_launch_rounded),
+                  label: Text(
+                    t('حساب سعراتي وبدء الاستخدام', 'Calculate & Start'),
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  t('تصميم وتطوير م. هيثم طاهر حبيب • مجاني بالكامل', 'Developed by Eng. Haitham Taher Habib • Free'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 11, color: Colors.white54),
+                ),
+              ],
+            ),
           ),
         ),
       ),
