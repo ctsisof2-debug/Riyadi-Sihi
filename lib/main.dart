@@ -10,6 +10,7 @@ import 'screens/plans_screen.dart';
 import 'screens/ai_coach_sheet.dart';
 import 'screens/analytics_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/add_food_method_sheet.dart';
 
 void main() => runApp(const RiyadiSihiApp());
 
@@ -146,8 +147,11 @@ class _MainShellState extends State<MainShell> {
   bool _isLoading = true;
   bool _profileCompleted = false;
   int _tabIndex = 0;
+  int _homeTabIndex = 0; // 0: الوجبات, 1: التمارين, 2: الصحة
 
   String _userName = '';
+  String _authEmail = '';
+  String _authProvider = '';
   String _gender = 'male';
   int _age = 26;
   double _height = 175.0;
@@ -189,6 +193,8 @@ class _MainShellState extends State<MainShell> {
     setState(() {
       _profileCompleted = savedDone && savedName.trim().isNotEmpty;
       _userName = savedName;
+      _authEmail = p.getString('authEmail') ?? '';
+      _authProvider = p.getString('authProvider') ?? '';
       _gender = p.getString('gender') ?? 'male';
       _age = p.getInt('age') ?? 26;
       _height = p.getDouble('height') ?? 175.0;
@@ -231,6 +237,8 @@ class _MainShellState extends State<MainShell> {
     final p = await SharedPreferences.getInstance();
     await p.setBool('profileCompleted', _profileCompleted);
     await p.setString('userName', _userName);
+    await p.setString('authEmail', _authEmail);
+    await p.setString('authProvider', _authProvider);
     await p.setString('gender', _gender);
     await p.setInt('age', _age);
     await p.setDouble('height', _height);
@@ -473,6 +481,8 @@ class _MainShellState extends State<MainShell> {
         mealReminder: _mealReminder,
         workoutReminder: _workoutReminder,
         userName: _userName,
+        authEmail: _authEmail,
+        authProvider: _authProvider,
         currentWeight: _currentWeight,
         targetWeight: _targetWeight,
         heightCm: _height,
@@ -497,6 +507,20 @@ class _MainShellState extends State<MainShell> {
           _saveAll();
         },
         onOpenAnalytics: () => setState(() => _tabIndex = 2),
+        onSignIn: (email, provider) {
+          setState(() {
+            _authEmail = email;
+            _authProvider = provider;
+          });
+          _saveAll();
+        },
+        onSignOut: () {
+          setState(() {
+            _authEmail = '';
+            _authProvider = '';
+          });
+          _saveAll();
+        },
         onSaveProfile: ({
           required name,
           required weight,
@@ -776,113 +800,301 @@ class _MainShellState extends State<MainShell> {
           ),
           const SizedBox(height: 12),
 
-          // Water Tracker Card
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.water_drop_rounded, color: AppColors.secondary),
-                          const SizedBox(width: 6),
-                          Text(t('تتبع شرب الماء اليومي', 'Daily Water Tracker'),
-                              style: const TextStyle(fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                      Text(
-                        '${_waterLiters.toStringAsFixed(2)} / ${waterGoal.toStringAsFixed(2)} لتر',
-                        style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.secondary),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: LinearProgressIndicator(
-                      value: (_waterLiters / waterGoal).clamp(0.0, 1.0),
-                      minHeight: 8,
-                      color: AppColors.secondary,
-                      backgroundColor: Colors.grey.withOpacity(0.2),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            setState(() => _waterLiters += 0.25);
-                            _saveAll();
-                          },
-                          icon: const Icon(Icons.add_rounded, size: 18),
-                          label: const Text('+1 كوب (250مل)'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            setState(() => _waterLiters += 0.5);
-                            _saveAll();
-                          },
-                          icon: const Icon(Icons.add_rounded, size: 18),
-                          label: const Text('+500 مل'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+          // 3-Way Top Tab Switcher: الوجبات / التمارين / الصحة
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Row(
+              children: [
+                _homeTabChip(0, t('الوجبات', 'Meals'), t('طعامك اليومي', 'Daily Food'), Icons.restaurant_menu_rounded),
+                _homeTabChip(1, t('التمارين', 'Workouts'), t('نشاط رياضي', 'Activity'), Icons.fitness_center_rounded),
+                _homeTabChip(2, t('الصحة', 'Health'), t('بياناتك الحيوية', 'Vitals'), Icons.favorite_rounded),
+              ],
             ),
           ),
           const SizedBox(height: 12),
 
-          // Today's Meals
-          Text(t('وجبات اليوم', "Today's Meals"),
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 6),
-          if (todayMeals.isEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Text(
-                  t('لم تضف وجبات اليوم بعد — اضغط أيقونة الميزان أو (+) لإضافة وجبة.',
-                      'No meals logged today yet.'),
-                  style: const TextStyle(color: Colors.grey, fontSize: 12.5),
-                ),
-              ),
-            ),
-          ...todayMeals.map((m) => Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: AppColors.primary,
-                    child: Icon(Icons.restaurant_rounded, color: Colors.white, size: 20),
+          if (_homeTabIndex == 0) ...[
+            Text(t('الوجبات المسجلة', 'Logged Meals'),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            ...['الفطور', 'الغداء', 'العشاء', 'سناكات'].map((cat) {
+              final isSnack = cat == 'سناكات';
+              final items = todayMeals.where((m) {
+                if (isSnack) return m.category == 'سناكات' || m.category == 'سناك';
+                return m.category == cat;
+              }).toList();
+              final sumCal = items.fold<int>(0, (s, m) => s + m.calories);
+              final sumP = items.fold<int>(0, (s, m) => s + m.protein);
+              final sumC = items.fold<int>(0, (s, m) => s + m.carbs);
+              final sumF = items.fold<int>(0, (s, m) => s + m.fat);
+
+              return Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: ExpansionTile(
+                  leading: CircleAvatar(
+                    backgroundColor: AppColors.primary.withOpacity(0.16),
+                    child: Icon(
+                      cat == 'الفطور'
+                          ? Icons.wb_sunny_rounded
+                          : cat == 'الغداء'
+                              ? Icons.lunch_dining_rounded
+                              : cat == 'العشاء'
+                                  ? Icons.nights_stay_rounded
+                                  : Icons.cookie_rounded,
+                      color: AppColors.primary,
+                      size: 20,
+                    ),
                   ),
-                  title: Text(m.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text('${m.category} • ${m.time}  |  P:${m.protein}g C:${m.carbs}g F:${m.fat}g'),
+                  title: Text(cat, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                  subtitle: Text(
+                    '$sumCal سعرة | $sumP بروتين | $sumC كارب | $sumF دهون',
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('${m.calories}',
-                          style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.accent)),
                       IconButton(
-                        icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                        onPressed: () {
-                          setState(() => _meals.removeWhere((x) => x.id == m.id));
+                        icon: const Icon(Icons.add_circle_rounded, color: AppColors.primary, size: 28),
+                        tooltip: 'إضافة إلى $cat',
+                        onPressed: () => showAddFoodMethodSheet(
+                          context,
+                          mealCategory: cat,
+                          isArabic: widget.isArabic,
+                          onAddMeal: (m) {
+                            setState(() => _meals.add(m));
+                            _saveAll();
+                          },
+                        ),
+                      ),
+                      const Icon(Icons.keyboard_arrow_down_rounded),
+                    ],
+                  ),
+                  children: items.isEmpty
+                      ? [
+                          const Padding(
+                            padding: EdgeInsets.fromLTRB(16, 0, 16, 14),
+                            child: Text('لا توجد أكلات مسجلة بعد — اضغط + للإضافة',
+                                style: TextStyle(color: Colors.grey, fontSize: 12)),
+                          ),
+                        ]
+                      : items.map((m) => ListTile(
+                            dense: true,
+                            title: Text(m.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                            subtitle: Text('${m.calories} سعرة • P:${m.protein}g C:${m.carbs}g F:${m.fat}g • ${m.time}'),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: const Icon(Icons.edit_outlined, size: 18, color: AppColors.secondary),
+                                  onPressed: () => showManualMealDialog(
+                                    context,
+                                    category: cat,
+                                    existing: m,
+                                    onSave: (updated) {
+                                      setState(() {
+                                        final idx = _meals.indexWhere((x) => x.id == m.id);
+                                        if (idx != -1) _meals[idx] = updated;
+                                      });
+                                      _saveAll();
+                                    },
+                                  ),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AppColors.danger),
+                                  onPressed: () {
+                                    setState(() => _meals.removeWhere((x) => x.id == m.id));
+                                    _saveAll();
+                                  },
+                                ),
+                              ],
+                            ),
+                          )).toList(),
+                ),
+              );
+            }),
+          ] else if (_homeTabIndex == 1) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(t('تمارين اليوم', "Today's Workouts"),
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                TextButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => AddWorkoutSheet(
+                        currentWeight: _currentWeight,
+                        defaultDay: arabicDayName(DateTime.now().weekday),
+                        onSave: (ex) {
+                          setState(() => _exercises.add(ex));
                           _saveAll();
                         },
                       ),
-                    ],
+                    ),
                   ),
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: Text(t('إضافة تمرين', 'Add Workout')),
                 ),
-              )),
+              ],
+            ),
+            if (todayEx.isEmpty)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Text(t('لا توجد تمارين مسجلة لليوم بعد.', 'No workouts logged today yet.'),
+                      style: const TextStyle(color: Colors.grey)),
+                ),
+              ),
+            ...todayEx.map((ex) => Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    leading: Checkbox(
+                      value: ex.completed,
+                      activeColor: AppColors.primary,
+                      onChanged: (_) {
+                        setState(() => ex.completed = !ex.completed);
+                        _saveAll();
+                      },
+                    ),
+                    title: Text(ex.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text('${ex.type} • ${ex.minutes} د • ${ex.burnedCal} سعرة'),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                      onPressed: () {
+                        setState(() => _exercises.removeWhere((x) => x.id == ex.id));
+                        _saveAll();
+                      },
+                    ),
+                  ),
+                )),
+          ] else ...[
+            // Water Tracker Card inside الصحة tab
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.water_drop_rounded, color: AppColors.secondary),
+                            const SizedBox(width: 6),
+                            Text(t('تتبع شرب الماء اليومي', 'Daily Water Tracker'),
+                                style: const TextStyle(fontWeight: FontWeight.bold)),
+                          ],
+                        ),
+                        Text(
+                          '${_waterLiters.toStringAsFixed(2)} / ${waterGoal.toStringAsFixed(2)} لتر',
+                          style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.secondary),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value: (_waterLiters / waterGoal).clamp(0.0, 1.0),
+                        minHeight: 8,
+                        color: AppColors.secondary,
+                        backgroundColor: Colors.grey.withOpacity(0.2),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              setState(() => _waterLiters += 0.25);
+                              _saveAll();
+                            },
+                            icon: const Icon(Icons.add_rounded, size: 18),
+                            label: const Text('+1 كوب (250مل)'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              setState(() => _waterLiters += 0.5);
+                              _saveAll();
+                            },
+                            icon: const Icon(Icons.add_rounded, size: 18),
+                            label: const Text('+500 مل'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _sideStat(t('الوزن', 'Weight'), '${_currentWeight.toStringAsFixed(1)} كغ', AppColors.primary),
+                    _sideStat(t('الهدف', 'Target'), '${_targetWeight.toStringAsFixed(1)} كغ', AppColors.accent),
+                    _sideStat(
+                      'BMI',
+                      (_currentWeight / ((_height / 100) * (_height / 100))).toStringAsFixed(1),
+                      AppColors.purple,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
+      ),
+    );
+  }
+
+  Widget _homeTabChip(int idx, String title, String subtitle, IconData icon) {
+    final active = _homeTabIndex == idx;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => setState(() => _homeTabIndex = idx),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+          decoration: BoxDecoration(
+            color: active ? AppColors.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            children: [
+              Icon(icon, size: 18, color: active ? Colors.white : Colors.grey),
+              const SizedBox(height: 2),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: active ? Colors.white : null,
+                ),
+              ),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  fontSize: 9.5,
+                  color: active ? Colors.white70 : Colors.grey,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

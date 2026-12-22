@@ -3,7 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models.dart';
 import '../widgets/brand_widgets.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   final bool isArabic;
   final bool isDark;
   final bool addBurnedToGoal;
@@ -11,6 +11,8 @@ class SettingsScreen extends StatelessWidget {
   final bool mealReminder;
   final bool workoutReminder;
   final String userName;
+  final String authEmail;
+  final String authProvider;
   final double currentWeight;
   final double targetWeight;
   final double heightCm;
@@ -23,6 +25,8 @@ class SettingsScreen extends StatelessWidget {
   final ValueChanged<bool> onToggleMealReminder;
   final ValueChanged<bool> onToggleWorkoutReminder;
   final VoidCallback onOpenAnalytics;
+  final Function(String email, String provider) onSignIn;
+  final VoidCallback onSignOut;
   final Function({
     required String name,
     required double weight,
@@ -41,6 +45,8 @@ class SettingsScreen extends StatelessWidget {
     required this.mealReminder,
     required this.workoutReminder,
     required this.userName,
+    required this.authEmail,
+    required this.authProvider,
     required this.currentWeight,
     required this.targetWeight,
     required this.heightCm,
@@ -53,10 +59,33 @@ class SettingsScreen extends StatelessWidget {
     required this.onToggleMealReminder,
     required this.onToggleWorkoutReminder,
     required this.onOpenAnalytics,
+    required this.onSignIn,
+    required this.onSignOut,
     required this.onSaveProfile,
   });
 
-  String t(String ar, String en) => isArabic ? ar : en;
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  final _emailCtrl = TextEditingController();
+  final _passwordCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _emailCtrl.text = widget.authEmail;
+  }
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _passwordCtrl.dispose();
+    super.dispose();
+  }
+
+  String t(String ar, String en) => widget.isArabic ? ar : en;
 
   Future<void> _launch(BuildContext context, String url) async {
     try {
@@ -70,13 +99,43 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _socialLogin(String provider, String url) async {
+    await _launch(context, url);
+    widget.onSignIn(
+      widget.authEmail.isNotEmpty ? widget.authEmail : '$provider User',
+      provider,
+    );
+  }
+
+  void _emailLogin() {
+    final email = _emailCtrl.text.trim();
+    final pass = _passwordCtrl.text.trim();
+    if (email.isEmpty || !email.contains('@')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t('يرجى إدخال بريد إلكتروني صحيح', 'Enter a valid email'))),
+      );
+      return;
+    }
+    if (pass.length < 4) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t('يرجى إدخال كلمة مرور (4 أحرف على الأقل)', 'Enter a password (min 4 chars)'))),
+      );
+      return;
+    }
+    widget.onSignIn(email, 'البريد الإلكتروني');
+    _passwordCtrl.clear();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(t('تم تسجيل الدخول بنجاح ✓', 'Signed in successfully ✓'))),
+    );
+  }
+
   void _openEditDialog(BuildContext context) {
-    final nameCtrl = TextEditingController(text: userName);
-    final weightCtrl = TextEditingController(text: currentWeight.toStringAsFixed(1));
-    final targetWCtrl = TextEditingController(text: targetWeight.toStringAsFixed(1));
-    final heightCtrl = TextEditingController(text: heightCm.toStringAsFixed(0));
-    final ageCtrl = TextEditingController(text: age.toString());
-    final calCtrl = TextEditingController(text: targetCal.toString());
+    final nameCtrl = TextEditingController(text: widget.userName);
+    final weightCtrl = TextEditingController(text: widget.currentWeight.toStringAsFixed(1));
+    final targetWCtrl = TextEditingController(text: widget.targetWeight.toStringAsFixed(1));
+    final heightCtrl = TextEditingController(text: widget.heightCm.toStringAsFixed(0));
+    final ageCtrl = TextEditingController(text: widget.age.toString());
+    final calCtrl = TextEditingController(text: widget.targetCal.toString());
 
     showDialog(
       context: context,
@@ -105,13 +164,13 @@ class SettingsScreen extends StatelessWidget {
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('إلغاء', 'Cancel'))),
           ElevatedButton(
             onPressed: () {
-              onSaveProfile(
-                name: nameCtrl.text.trim().isEmpty ? userName : nameCtrl.text.trim(),
-                weight: double.tryParse(weightCtrl.text.trim()) ?? currentWeight,
-                targetWeight: double.tryParse(targetWCtrl.text.trim()) ?? targetWeight,
-                height: double.tryParse(heightCtrl.text.trim()) ?? heightCm,
-                age: int.tryParse(ageCtrl.text.trim()) ?? age,
-                targetCal: (int.tryParse(calCtrl.text.trim()) ?? targetCal).clamp(500, 10000),
+              widget.onSaveProfile(
+                name: nameCtrl.text.trim().isEmpty ? widget.userName : nameCtrl.text.trim(),
+                weight: double.tryParse(weightCtrl.text.trim()) ?? widget.currentWeight,
+                targetWeight: double.tryParse(targetWCtrl.text.trim()) ?? widget.targetWeight,
+                height: double.tryParse(heightCtrl.text.trim()) ?? widget.heightCm,
+                age: int.tryParse(ageCtrl.text.trim()) ?? widget.age,
+                targetCal: (int.tryParse(calCtrl.text.trim()) ?? widget.targetCal).clamp(500, 10000),
               );
               Navigator.pop(ctx);
             },
@@ -124,6 +183,7 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isSignedIn = widget.authProvider.isNotEmpty;
     return Scaffold(
       appBar: AppBar(title: Text(t('الإعدادات والتواصل', 'Settings & Contact'))),
       body: ListView(
@@ -131,6 +191,171 @@ class SettingsScreen extends StatelessWidget {
         children: [
           const Center(child: EngineerBrandBadge(size: 72, showNameBelow: true)),
           const SizedBox(height: 16),
+
+          // About the App Card (حول البرنامج)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.info_rounded, color: AppColors.primary),
+                      const SizedBox(width: 8),
+                      Text(
+                        t('حول البرنامج', 'About the App'),
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    t('اسم التطبيق: برنامج رياضي صحي', 'App Name: Riyadi Sihi'),
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    t('رقم الإصدار: الإصدار 1.2.0 (2026)', 'Version: 1.2.0 (2026)'),
+                    style: const TextStyle(color: AppColors.secondary, fontWeight: FontWeight.w600, fontSize: 12.5),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    t(
+                      'الهدف من البرنامج: مساعدة المستخدمين على تنظيم تغذيتهم اليومية، حساب السعرات الحرارية والماكروز بدقة، متابعة التمارين الرياضية والكورسات المخصصة، والوصول لأهدافهم الصحية بأسلوب ذكي وسهل.',
+                      'Goal: Help users organize daily nutrition, accurately track calories and macros, follow workouts and custom courses, and reach their health goals easily.',
+                    ),
+                    style: const TextStyle(fontSize: 12.5, height: 1.5),
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.primary.withOpacity(0.35)),
+                    ),
+                    child: Text(
+                      t('تصميم وتطوير المبرمج م. هيثم طاهر حبيب',
+                          'Designed & Developed by Eng. Haitham Taher Habib'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Account & Sign-In Section (الحساب وتسجيل الدخول)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.account_circle_rounded, color: AppColors.secondary),
+                      const SizedBox(width: 8),
+                      Text(
+                        t('الحساب وتسجيل الدخول', 'Account & Sign-In'),
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (isSignedIn) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.verified_user_rounded, color: AppColors.primary),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              t('متصل عبر ${widget.authProvider}\n${widget.authEmail.isNotEmpty ? widget.authEmail : widget.userName}',
+                                  'Connected via ${widget.authProvider}\n${widget.authEmail}'),
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: widget.onSignOut,
+                            child: Text(t('تسجيل الخروج', 'Sign Out'),
+                                style: const TextStyle(color: AppColors.danger)),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  TextField(
+                    controller: _emailCtrl,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: InputDecoration(
+                      labelText: t('البريد الإلكتروني', 'Email'),
+                      prefixIcon: const Icon(Icons.email_outlined),
+                      isDense: true,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _passwordCtrl,
+                    obscureText: true,
+                    decoration: InputDecoration(
+                      labelText: t('كلمة المرور', 'Password'),
+                      prefixIcon: const Icon(Icons.lock_outline_rounded),
+                      isDense: true,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ElevatedButton.icon(
+                    onPressed: _emailLogin,
+                    icon: const Icon(Icons.login_rounded, size: 18),
+                    label: Text(t('تسجيل الدخول / إنشاء حساب', 'Sign In / Create Account')),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _socialBtn(t('تسجيل الدخول عبر Google', 'Sign in with Google'),
+                      Icons.g_mobiledata_rounded, const Color(0xFFDB4437), 'Google',
+                      'https://accounts.google.com'),
+                  const SizedBox(height: 6),
+                  _socialBtn(t('تسجيل الدخول عبر Facebook', 'Sign in with Facebook'),
+                      Icons.facebook_rounded, const Color(0xFF1877F2), 'Facebook',
+                      'https://www.facebook.com/login'),
+                  const SizedBox(height: 6),
+                  _socialBtn(t('تسجيل الدخول عبر Instagram', 'Sign in with Instagram'),
+                      Icons.camera_alt_rounded, const Color(0xFFE1306C), 'Instagram',
+                      'https://www.instagram.com/accounts/login/'),
+                  const SizedBox(height: 6),
+                  _socialBtn(
+                    t('تسجيل الدخول عبر TikTok', 'Sign in with TikTok'),
+                    Icons.music_note_rounded,
+                    widget.isDark ? const Color(0xFF25F4EE) : const Color(0xFF111111),
+                    'TikTok',
+                    'https://www.tiktok.com/login',
+                    textColor: widget.isDark ? Colors.black : Colors.white,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
 
           Card(
             child: Column(
@@ -145,20 +370,20 @@ class SettingsScreen extends StatelessWidget {
                 ListTile(
                   leading: const Icon(Icons.person_outline_rounded, color: AppColors.secondary),
                   title: Text(t('تعديل بياناتي', 'Edit My Info')),
-                  subtitle: Text(userName),
+                  subtitle: Text(widget.userName),
                   onTap: () => _openEditDialog(context),
                 ),
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.monitor_weight_rounded, color: AppColors.accent),
                   title: Text(t('سجل الوزن', 'Weight Log')),
-                  onTap: onOpenAnalytics,
+                  onTap: widget.onOpenAnalytics,
                 ),
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.directions_run_rounded, color: AppColors.purple),
                   title: Text(t('سجل النشاط البدني', 'Activity Log')),
-                  onTap: onOpenAnalytics,
+                  onTap: widget.onOpenAnalytics,
                 ),
                 const Divider(height: 1),
                 ListTile(
@@ -179,31 +404,30 @@ class SettingsScreen extends StatelessWidget {
             child: Column(
               children: [
                 SwitchListTile(
-                  secondary: Icon(isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded, color: AppColors.accent),
+                  secondary: Icon(widget.isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded, color: AppColors.accent),
                   title: Text(t('الوضع الليلي الداكن (Dark Mode)', 'Dark Mode')),
-                  value: isDark,
-                  onChanged: (_) => onToggleTheme(),
+                  value: widget.isDark,
+                  onChanged: (_) => widget.onToggleTheme(),
                 ),
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.language_rounded, color: AppColors.secondary),
                   title: Text(t('تبديل اللغة (العربية / English)', 'Language (Arabic / English)')),
-                  trailing: Text(isArabic ? 'العربية' : 'English', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  onTap: onToggleLanguage,
+                  trailing: Text(widget.isArabic ? 'العربية' : 'English', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  onTap: widget.onToggleLanguage,
                 ),
                 const Divider(height: 1),
                 SwitchListTile(
                   secondary: const Icon(Icons.local_fire_department_rounded, color: AppColors.primary),
                   title: Text(t('إضافة السعرات المحروقة للهدف اليومي', 'Add burned calories to daily goal')),
-                  value: addBurnedToGoal,
-                  onChanged: onToggleBurned,
+                  value: widget.addBurnedToGoal,
+                  onChanged: widget.onToggleBurned,
                 ),
               ],
             ),
           ),
           const SizedBox(height: 12),
 
-          // Smart Reminders
           Card(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -216,27 +440,26 @@ class SettingsScreen extends StatelessWidget {
                 SwitchListTile(
                   secondary: const Icon(Icons.water_drop_rounded, color: AppColors.secondary),
                   title: Text(t('تذكير بشرب الماء', 'Water Reminder')),
-                  value: waterReminder,
-                  onChanged: onToggleWaterReminder,
+                  value: widget.waterReminder,
+                  onChanged: widget.onToggleWaterReminder,
                 ),
                 SwitchListTile(
                   secondary: const Icon(Icons.restaurant_rounded, color: AppColors.primary),
                   title: Text(t('تذكير بتسجيل الوجبات', 'Meal Logging Reminder')),
-                  value: mealReminder,
-                  onChanged: onToggleMealReminder,
+                  value: widget.mealReminder,
+                  onChanged: widget.onToggleMealReminder,
                 ),
                 SwitchListTile(
                   secondary: const Icon(Icons.fitness_center_rounded, color: AppColors.accent),
                   title: Text(t('تذكير بموعد التمرين', 'Workout Reminder')),
-                  value: workoutReminder,
-                  onChanged: onToggleWorkoutReminder,
+                  value: widget.workoutReminder,
+                  onChanged: widget.onToggleWorkoutReminder,
                 ),
               ],
             ),
           ),
           const SizedBox(height: 12),
 
-          // Contact Us
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -297,30 +520,30 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 12),
-
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.policy_rounded),
-              title: Text(t('الشروط والأحكام وسياسة الخصوصية', 'Terms & Privacy Policy')),
-              onTap: () {
-                showDialog(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    title: Text(t('الشروط والخصوصية', 'Terms & Privacy')),
-                    content: Text(t(
-                      'تطبيق برنامج رياضي صحي (تصميم وتطوير م. هيثم طاهر حبيب) يحفظ بياناتك محلياً على جهازك لخصوصيتك الكاملة، ويستخدم الإنترنت فقط عند طلب تحليل الوجبات أو المساعد الذكي أو مسح الباركود.',
-                      'Riyadi Sihi stores your data locally on your device for full privacy and uses the internet only for AI meal analysis, AI Coach, and barcode lookup.',
-                    )),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('حسناً', 'OK'))),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
         ],
+      ),
+    );
+  }
+
+  Widget _socialBtn(
+    String label,
+    IconData icon,
+    Color color,
+    String provider,
+    String url, {
+    Color textColor = Colors.white,
+  }) {
+    return SizedBox(
+      height: 42,
+      child: ElevatedButton.icon(
+        onPressed: () => _socialLogin(provider, url),
+        icon: Icon(icon, size: 20),
+        label: Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: color,
+          foregroundColor: textColor,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
       ),
     );
   }

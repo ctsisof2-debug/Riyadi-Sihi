@@ -37,6 +37,8 @@ class AuthOnboardingScreen extends StatefulWidget {
 
 class _AuthOnboardingScreenState extends State<AuthOnboardingScreen> {
   final _nameCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  final _passwordCtrl = TextEditingController();
   final _ageCtrl = TextEditingController(text: '26');
   final _heightCtrl = TextEditingController(text: '175');
   final _weightCtrl = TextEditingController(text: '82');
@@ -53,6 +55,8 @@ class _AuthOnboardingScreenState extends State<AuthOnboardingScreen> {
   @override
   void dispose() {
     _nameCtrl.dispose();
+    _emailCtrl.dispose();
+    _passwordCtrl.dispose();
     _ageCtrl.dispose();
     _heightCtrl.dispose();
     _weightCtrl.dispose();
@@ -179,9 +183,48 @@ class _AuthOnboardingScreenState extends State<AuthOnboardingScreen> {
                 ),
                 const SizedBox(height: 20),
 
+                // Realistic Email & Password Sign-In
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          t('تسجيل الدخول بالبريد الإلكتروني', 'Sign In with Email'),
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: _emailCtrl,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: InputDecoration(
+                            labelText: t('البريد الإلكتروني', 'Email'),
+                            prefixIcon: const Icon(Icons.email_outlined),
+                            isDense: true,
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _passwordCtrl,
+                          obscureText: true,
+                          decoration: InputDecoration(
+                            labelText: t('كلمة المرور', 'Password'),
+                            prefixIcon: const Icon(Icons.lock_outline_rounded),
+                            isDense: true,
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+
                 // 4 Separate Social Login Buttons
                 Text(
-                  t('تسجيل الدخول السريع (4 منصات مستقلة)', 'Quick Sign-In (4 Separate Platforms)'),
+                  t('أو تسجيل الدخول السريع (4 منصات مستقلة)', 'Or Quick Sign-In (4 Separate Platforms)'),
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                 ),
                 const SizedBox(height: 10),
