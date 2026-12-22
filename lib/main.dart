@@ -1821,11 +1821,11 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
     );
   }
 }   
-class SmartNutritionEngine {
+ class SmartNutritionEngine {
   static Future<Map<String, dynamic>> analyzeFood({required String description, String? imagePath}) async {
     if (description.trim().isNotEmpty) {
       try {
-        final prompt = 'Calculate exact calories, protein, carbs, fat in grams for: "$description". Reply ONLY valid JSON: {"name":"$description","calories":100,"protein":10,"carbs":15,"fat":3}';
+        final prompt = 'Calculate exact total calories, protein, carbs, fat in grams for this meal (multiply quantities accurately): "$description". Reply ONLY valid JSON: {"name":"$description","calories":100,"protein":10,"carbs":15,"fat":3}';
         final uri = Uri.https('api' '.binjie.fun', '/api/generateStream');
         final res = await http.post(
           uri,
@@ -1835,18 +1835,16 @@ class SmartNutritionEngine {
           },
           body: jsonEncode({
             'prompt': prompt,
-            'userId': '#/chat/1700000000000',
+            'userId': '#/chat/${DateTime.now().millisecondsSinceEpoch}',
             'network': true,
-            'system': '',
+            'system': 'You are a precise nutrition calculator. Return ONLY raw JSON.',
             'withoutContext': true,
             'stream': false,
           }),
-        ).timeout(const Duration(seconds: 12));
+        ).timeout(const Duration(seconds: 20));
 
-      
         if (res.statusCode == 200) {
-    String raw = utf8.decode(res.bodyBytes).trim();
-
+          String raw = utf8.decode(res.bodyBytes).trim();
           final start = raw.indexOf('{');
           final end = raw.lastIndexOf('}');
           if (start != -1 && end != -1) {
@@ -1862,7 +1860,74 @@ class SmartNutritionEngine {
         }
       } catch (_) {}
     }
-    return {'name': description.isEmpty ? 'وجبة صحية' : description, 'calories': 200, 'protein': 12, 'carbs': 25, 'fat': 6};
+    return _smartFallback(description);
+  }
+
+  static Map<String, dynamic> _smartFallback(String text) {
+    final db = <String, List<int>>{
+      'فطائر': List.of({230, 11, 25, 9}),
+      'فطيرة': List.of({230, 11, 25, 9}),
+      'تفاح': List.of({52, 0, 14, 0}),
+      'موز': List.of({89, 1, 23, 0}),
+      'برتقال': List.of({47, 1, 12, 0}),
+      'تمن': List.of({130, 3, 28, 0}),
+      'رز': List.of({130, 3, 28, 0}),
+      'دجاج': List.of({165, 31, 0, 4}),
+      'صدر': List.of({165, 31, 0, 4}),
+      'لحم': List.of({250, 26, 0, 15}),
+      'كباب': List.of({260, 20, 4, 18}),
+      'سمك': List.of({206, 22, 0, 12}),
+      'بيض': List.of({78, 6, 1, 5}),
+      'خبز': List.of({265, 9, 49, 3}),
+      'صمون': List.of({280, 9, 54, 2}),
+      'شوفان': List.of({150, 5, 27, 3}),
+      'حليب': List.of({61, 3, 5, 3}),
+      'لبن': List.of({59, 4, 5, 3}),
+      'جبن': List.of({113, 7, 1, 9}),
+      'تمر': List.of({28, 0, 7, 0}),
+      'سلطة': List.of({35, 1, 7, 0}),
+      'بطاطا': List.of({87, 2, 20, 0}),
+    };
+
+    int cal = 0, prot = 0, carb = 0, fat = 0;
+    db.forEach((key, vals) {
+      if (text.contains(key)) {
+        double qty = 1.0;
+        final idx = text.indexOf(key);
+        final before = text.substring(0, idx).trim();
+        final words = before.split(RegExp(r'\s+'));
+        final prev = words.isNotEmpty ? words.last : '';
+        final numMatch = RegExp(r'(\d+(\.\d+)?)').firstMatch(prev);
+        if (numMatch != null) {
+          double n = double.parse(numMatch.group(1)!);
+          qty = n >= 20 ? (n / 100.0) : n;
+        } else if (prev.contains('قطعتين') || prev.contains('حبتين') || prev.contains('اثنين')) {
+          qty = 2.0;
+        } else if (prev.contains('نصف') || prev.contains('نص')) {
+          qty = 0.5;
+        } else if (prev.contains('ربع')) {
+          qty = 0.25;
+        } else if (prev.contains('ثلاث')) {
+          qty = 3.0;
+        } else if (prev.contains('اربع') || prev.contains('أربع')) {
+          qty = 4.0;
+        } else if (prev.contains('خمس')) {
+          qty = 5.0;
+        }
+        cal += (vals[0] * qty).round();
+        prot += (vals[1] * qty).round();
+        carb += (vals[2] * qty).round();
+        fat += (vals[3] * qty).round();
+      }
+    });
+
+    if (cal == 0) {
+      cal = 150;
+      prot = 8;
+      carb = 20;
+      fat = 4;
+    }
+    return {'name': text.isEmpty ? 'وجبة صحية' : text, 'calories': cal, 'protein': prot, 'carbs': carb, 'fat': fat};
   }
 }
 
@@ -1911,24 +1976,23 @@ class _AIChatSheetState extends State<AIChatSheet> {
         },
         body: jsonEncode({
           'prompt': text,
-          'userId': '#/chat/1700000000000',
+          'userId': '#/chat/${DateTime.now().millisecondsSinceEpoch}',
           'network': true,
           'system': 'أنت مساعد ذكاء اصطناعي شامل وذكي داخل تطبيق (برنامج رياضي صحي) من تصميم م. هيثم طاهر حبيب. بيانات المستخدم: ${widget.userContext}. أجب عن أي سؤال يطرحه المستخدم بحرية ووضوح.',
-          'withoutContext': false,
+          'withoutContext': true,
           'stream': false,
         }),
-      ).timeout(const Duration(seconds: 15));
+      ).timeout(const Duration(seconds: 28));
 
-            if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
+      if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
         reply = utf8.decode(res.bodyBytes).trim();
       }
-
-    } catch (e) {
-      reply = 'تعذر الاتصال بالخادم حالياً، تأكد من جودة الإنترنت وحاول مرة أخرى.';
+    } catch (_) {
+      reply = 'حدث بطء في استجابة الشبكة، يرجى إعادة إرسال الرسالة.';
     }
 
     if (reply.isEmpty) {
-      reply = 'يرجى المحاولة مرة أخرى بعد لحظات.';
+      reply = 'يرجى إعادة المحاولة بعد ثوانٍ قليلة.';
     }
 
     if (mounted) {
@@ -2006,3 +2070,4 @@ class _AIChatSheetState extends State<AIChatSheet> {
     );
   }
 }
+        
