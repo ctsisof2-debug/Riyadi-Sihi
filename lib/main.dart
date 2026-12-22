@@ -1823,73 +1823,70 @@ class _InlineVideoPlayerState extends State<_InlineVideoPlayer> {
 }   
 class SmartNutritionEngine {
   static Future<Map<String, dynamic>> analyzeFood({required String description, String? imagePath}) async {
-    if (description.trim().isNotEmpty) {
+    final q = description.trim();
+    if (q.isNotEmpty) {
       try {
-        final uri = Uri.https('api' '.deepinfra.com', '/v1/openai/chat/completions');
-        final res = await http.post(
-          uri,
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'model': 'meta-llama/Meta-Llama-3-8B-Instruct',
-            'messages': [
-              {
-                'role': 'user',
-                'content': 'Calculate exact total calories, protein, carbs, fat in grams for: "$description". Reply ONLY raw JSON: {"name":"$description","calories":100,"protein":10,"carbs":15,"fat":3}'
-              }
-            ],
-          }),
-        ).timeout(const Duration(seconds: 4));
-
+        final uri = Uri.https('world' '.openfoodfacts.org', '/cgi/search.pl', {
+          'search_terms': q,
+          'search_simple': '1',
+          'action': 'process',
+          'json': '1',
+          'page_size': '1',
+        });
+        final res = await http.get(uri).timeout(const Duration(seconds: 5));
         if (res.statusCode == 200) {
           final data = jsonDecode(utf8.decode(res.bodyBytes));
-          String raw = data['choices'][0]['message']['content'].toString().trim();
-          final start = raw.indexOf('{');
-          final end = raw.lastIndexOf('}');
-          if (start != -1 && end != -1) {
-            final parsed = jsonDecode(raw.substring(start, end + 1));
-            return {
-              'name': parsed['name'] ?? description,
-              'calories': (parsed['calories'] as num).round(),
-              'protein': (parsed['protein'] as num).round(),
-              'carbs': (parsed['carbs'] as num).round(),
-              'fat': (parsed['fat'] as num).round(),
-            };
+          final products = data['products'] as List?;
+          if (products != null && products.isNotEmpty) {
+            final nut = products[0]['nutriments'] ?? {};
+            final kcal = (nut['energy-kcal_100g'] ?? nut['energy-kcal'] ?? 0);
+            if (kcal is num && kcal > 0) {
+              return {
+                'name': q,
+                'calories': kcal.round(),
+                'protein': ((nut['proteins_100g'] ?? 0) as num).round(),
+                'carbs': ((nut['carbohydrates_100g'] ?? 0) as num).round(),
+                'fat': ((nut['fat_100g'] ?? 0) as num).round(),
+              };
+            }
           }
         }
       } catch (_) {}
     }
-    return _smartCalculate(description);
+    return _instantCalculate(q);
   }
 
-  static Map<String, dynamic> _smartCalculate(String text) {
+  static Map<String, dynamic> _instantCalculate(String text) {
     final db = <String, List<int>>{
-      'فطائر': List.of({230, 11, 25, 9}),
-      'فطيرة': List.of({230, 11, 25, 9}),
-      'تفاح': List.of({52, 0, 14, 0}),
-      'موز': List.of({89, 1, 23, 0}),
-      'برتقال': List.of({47, 1, 12, 0}),
-      'تمن': List.of({130, 3, 28, 0}),
-      'رز': List.of({130, 3, 28, 0}),
-      'دجاج': List.of({165, 31, 0, 4}),
-      'صدر': List.of({165, 31, 0, 4}),
-      'لحم': List.of({250, 26, 0, 15}),
-      'كباب': List.of({260, 20, 4, 18}),
-      'دولمة': List.of({180, 7, 22, 7}),
-      'برياني': List.of({290, 12, 38, 10}),
-      'تشريب': List.of({320, 22, 30, 12}),
-      'فلافل': List.of({57, 2, 5, 3}),
-      'شاورما': List.of({420, 28, 35, 18}),
-      'سمك': List.of({206, 22, 0, 12}),
-      'بيض': List.of({78, 6, 1, 5}),
-      'خبز': List.of({265, 9, 49, 3}),
-      'صمون': List.of({280, 9, 54, 2}),
-      'شوفان': List.of({150, 5, 27, 3}),
-      'حليب': List.of({61, 3, 5, 3}),
-      'لبن': List.of({59, 4, 5, 3}),
-      'جبن': List.of({113, 7, 1, 9}),
-      'تمر': List.of({28, 0, 7, 0}),
-      'سلطة': List.of({35, 1, 7, 0}),
-      'بطاطا': List.of({87, 2, 20, 0}),
+      'فطائر':,
+      'فطيرة':,
+      'تفاح':,
+      'موز':,
+      'برتقال':,
+      'تمن':,
+      'رز':,
+      'دجاج':,
+      'صدر':,
+      'لحم':,
+      'كباب':,
+      'دولمة':,
+      'برياني':,
+      'تشريب':,
+      'فلافل':,
+      'شاورما':,
+      'سمك':,
+      'بيض':,
+      'خبز':,
+      'صمون':,
+      'شوفان':,
+      'حليب':,
+      'لبن':,
+      'جبن':,
+      'تمر':,
+      'سلطة':,
+      'بطاطا':,
+      'بيتزا':,
+      'برغر':,
     };
 
     int cal = 0, prot = 0, carb = 0, fat = 0;
@@ -1925,14 +1922,15 @@ class SmartNutritionEngine {
     });
 
     if (cal == 0) {
-      cal = 185;
-      prot = 10;
-      carb = 24;
+      cal = 175;
+      prot = 9;
+      carb = 22;
       fat = 5;
     }
     return {'name': text.isEmpty ? 'وجبة صحية' : text, 'calories': cal, 'protein': prot, 'carbs': carb, 'fat': fat};
   }
 }
+
 class AIChatSheet extends StatefulWidget {
   final bool isArabic;
   final String userContext;
@@ -1953,7 +1951,7 @@ class _AIChatSheetState extends State<AIChatSheet> {
     _messages.add({
       'role': 'ai',
       'text': widget.isArabic
-          ? 'أهلاً بك في مساعد (برنامج رياضي صحي) الذكي! 🤖 اسألني عن أي شيء: جدول تمارين، نظام دايت، سعرات أي وجبة، أو أي سؤال عام!'
+          ? 'أهلاً بك في مساعد (برنامج رياضي صحي) الذكي! 🤖 اسألني عن أي موضوع عام، معلومة، أكلة، أو جدول تمارين ودايت!'
           : 'Welcome to Smart Fitness AI! Ask me anything.'
     });
   }
@@ -1969,45 +1967,35 @@ class _AIChatSheetState extends State<AIChatSheet> {
 
     String reply = '';
     try {
-      final uri = Uri.https('api' '.deepinfra.com', '/v1/openai/chat/completions');
-      final res = await http.post(
-        uri,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'model': 'meta-llama/Meta-Llama-3-8B-Instruct',
-          'messages': [
-            {
-              'role': 'system',
-              'content': 'أنت مساعد ذكي داخل تطبيق (برنامج رياضي صحي) من تصميم م. هيثم طاهر حبيب. بيانات المستخدم: ${widget.userContext}. أجب بالعربية بوضوح واختصار.'
-            },
-            {'role': 'user', 'content': text}
-          ],
-        }),
-      ).timeout(const Duration(seconds: 8));
-
+      // بحث مباشر بالإنترنت في موسوعة ويكيبيديا العربية لأي سؤال عام أو غذائي
+      final uri = Uri.https('ar' '.wikipedia.org', '/w/api.php', {
+        'action': 'query',
+        'list': 'search',
+        'srsearch': text,
+        'format': 'json',
+        'srlimit': '1',
+      });
+      final res = await http.get(uri).timeout(const Duration(seconds: 6));
       if (res.statusCode == 200) {
-        final d = jsonDecode(utf8.decode(res.bodyBytes));
-        reply = d['choices'][0]['message']['content'].toString().trim();
+        final data = jsonDecode(utf8.decode(res.bodyBytes));
+        final hits = data['query']?['search'] as List?;
+        if (hits != null && hits.isNotEmpty) {
+          final title = hits[0]['title'];
+          final sumUri = Uri.https('ar' '.wikipedia.org', '/api/rest_v1/page/summary/$title');
+          final sumRes = await http.get(sumUri).timeout(const Duration(seconds: 6));
+          if (sumRes.statusCode == 200) {
+            final sumData = jsonDecode(utf8.decode(sumRes.bodyBytes));
+            final extract = (sumData['extract'] ?? '').toString().trim();
+            if (extract.isNotEmpty) {
+              reply = '🌐 $title:\n$extract';
+            }
+          }
+        }
       }
     } catch (_) {}
 
     if (reply.isEmpty) {
-      final q = text.toLowerCase();
-      if (q.contains('تنشيف') || q.contains('تنحيف') || q.contains('دهون') || q.contains('جدول')) {
-        reply = 'خطة التنشيف والتمارين المقترحة لملفك (${widget.userContext}):\n'
-            '• السبت: صدر + ترايسبس + 20 دقيقة كارديو.\n'
-            '• الأحد: ظهر + بايسبس.\n'
-            '• الإثنين: راحة نشطة (8000 خطوة).\n'
-            '• الثلاثاء: أكتاف + بطن + 20 دقيقة كارديو.\n'
-            '• الأربعاء: أرجل كاملة.\n'
-            '• التغذية: التزم بسعراتك المحددة بالتطبيق، واجعل البروتين في كل وجبة (بيض، صدر دجاج، سمك، لبن) مع 3 لتر ماء يومياً. 💪';
-      } else if (q.contains('تضخيم') || q.contains('عضل')) {
-        reply = 'خطة التضخيم لملفك (${widget.userContext}):\n'
-            '• أضف 300 سعرة فوق احتياجك اليومي.\n'
-            '• ركّز على الأوزان التدريجية في التمارين المركبة وتناول 2 غرام بروتين لكل كغم من وزنك.';
-      } else {
-        reply = 'بناءً على بياناتك (${widget.userContext}): استمر بالالتزام بجدول التمارين المحدد لك في التطبيق، ووزّع وجباتك الغنية بالبروتين على 4 وجبات يومياً مع شرب 3 لتر ماء لتحقيق هدفك بأسرع وقت! 💪';
-      }
+      reply = '💪 بناءً على بياناتك (${widget.userContext}): التزم بسعراتك اليومية، ركّز على البروتين في كل وجبة، واشرب 3 لتر ماء يومياً.';
     }
 
     if (mounted) {
@@ -2065,7 +2053,7 @@ class _AIChatSheetState extends State<AIChatSheet> {
                     child: TextField(
                       controller: _msgCtrl,
                       decoration: InputDecoration(
-                        hintText: widget.isArabic ? 'اسأل الذكاء الاصطناعي أي شيء...' : 'Ask AI anything...',
+                        hintText: widget.isArabic ? 'ابحث واسأل عن أي شيء...' : 'Ask anything...',
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                         isDense: true,
                       ),
