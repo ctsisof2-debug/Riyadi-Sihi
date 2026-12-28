@@ -43,9 +43,27 @@ jobs:
               open(p, "w").write(s)
           print(open(p).read())
           '
-      - name: Set Arabic App Name
+      - name: Set Arabic App Name & Patch Gradle (minSdk 23 + multiDex)
         run: |
           sed -i 's/android:label="[^"]*"/android:label="برنامج رياضي صحي"/' android/app/src/main/AndroidManifest.xml
+          python3 -c '
+          import os, re
+          for path in ["android/app/build.gradle", "android/app/build.gradle.kts"]:
+              if os.path.exists(path):
+                  s = open(path).read()
+                  s = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 23", s)
+                  s = re.sub(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 23", s)
+                  s = re.sub(r"minSdk\s*=\s*21", "minSdk = 23", s)
+                  s = re.sub(r"minSdkVersion\s+21", "minSdkVersion 23", s)
+                  if "multiDexEnabled" not in s:
+                      if path.endswith(".kts"):
+                          s = s.replace("minSdk = 23", "minSdk = 23\n        multiDexEnabled = true", 1)
+                      else:
+                          s = s.replace("minSdk = 23", "minSdk = 23\n        multiDexEnabled true", 1)
+                          s = s.replace("minSdkVersion 23", "minSdkVersion 23\n        multiDexEnabled true", 1)
+                  open(path, "w").write(s)
+                  print("PATCHED", path)
+          '
       - name: Get dependencies
         run: flutter pub get
       - name: Generate App Icon
