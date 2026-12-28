@@ -29,8 +29,16 @@ jobs:
           python3 -c '
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
-          perms = "<uses-permission android:name=\"android.permission.INTERNET\"/>\n    <uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>\n    "
-          if "android.permission.INTERNET" not in s:
+          perms = (
+              "<uses-permission android:name=\"android.permission.INTERNET\"/>\n    "
+              "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>\n    "
+              "<uses-permission android:name=\"android.permission.READ_MEDIA_AUDIO\"/>\n    "
+              "<uses-permission android:name=\"android.permission.READ_EXTERNAL_STORAGE\" android:maxSdkVersion=\"32\"/>\n    "
+              "<uses-permission android:name=\"android.permission.WAKE_LOCK\"/>\n    "
+              "<uses-permission android:name=\"android.permission.FOREGROUND_SERVICE\"/>\n    "
+              "<uses-permission android:name=\"android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK\"/>\n    "
+          )
+          if "android.permission.READ_MEDIA_AUDIO" not in s:
               s = s.replace("<application", perms + "<application", 1)
               open(p, "w").write(s)
           print(open(p).read())

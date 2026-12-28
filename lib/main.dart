@@ -11,8 +11,18 @@ import 'screens/ai_coach_sheet.dart';
 import 'screens/analytics_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/add_food_method_sheet.dart';
+import 'screens/audio_studio_screen.dart';
+import 'screens/smart_timer_sheet.dart';
+import 'services/audio_studio_service.dart';
+import 'services/auth_service.dart';
+import 'widgets/smart_nutrition_widgets.dart';
 
-void main() => runApp(const RiyadiSihiApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await AuthService.tryInitFirebase();
+  await AudioStudioService.instance.init();
+  runApp(const RiyadiSihiApp());
+}
 
 class RiyadiSihiApp extends StatefulWidget {
   const RiyadiSihiApp({super.key});
@@ -536,16 +546,27 @@ class _MainShellState extends State<MainShell> {
             _height = height;
             _age = age;
             _targetCal = targetCal;
-            _targetProtein = ((targetCal * 0.30) / 4).round();
-            _targetCarbs = ((targetCal * 0.40) / 4).round();
-            _targetFat = ((targetCal * 0.30) / 9).round();
+            _targetProtein = (weight * 1.7).round();
+            _targetCarbs = (((targetCal - (_targetProtein * 4)) * 0.58) / 4).round().clamp(50, 600);
+            _targetFat = (((targetCal - (_targetProtein * 4)) * 0.42) / 9).round().clamp(30, 200);
           });
           _saveAll();
+          AuthService.syncUserProfile({
+            'userName': _userName,
+            'currentWeight': _currentWeight,
+            'targetWeight': _targetWeight,
+            'height': _height,
+            'age': _age,
+            'targetCal': _targetCal,
+            'targetProtein': _targetProtein,
+            'updatedAt': DateTime.now().toIso8601String(),
+          });
         },
       ),
     ];
 
     return Scaffold(
+      resizeToAvoidBottomInset: true,
       body: AnimatedSwitcher(
         duration: const Duration(milliseconds: 260),
         child: pages[_tabIndex],
@@ -560,20 +581,37 @@ class _MainShellState extends State<MainShell> {
         shape: const CircleBorder(),
         child: const Icon(Icons.add_rounded, size: 30),
       ),
-      bottomNavigationBar: BottomAppBar(
-        shape: const CircularNotchedRectangle(),
-        notchMargin: 8,
-        height: 64,
-        padding: EdgeInsets.zero,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _navItem(0, Icons.home_rounded, t('الرئيسية', 'Home')),
-            _navItem(1, Icons.menu_book_rounded, t('خططي', 'Plans')),
-            const SizedBox(width: 48), // space for centered FAB
-            _navItem(2, Icons.analytics_rounded, t('التحليلات', 'Stats')),
-            _navItem(3, Icons.settings_rounded, t('الإعدادات', 'Settings')),
-          ],
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AudioMiniPlayerBar(
+                onOpenStudio: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const AudioStudioScreen()),
+                ),
+              ),
+              BottomAppBar(
+                shape: const CircularNotchedRectangle(),
+                notchMargin: 8,
+                height: 64,
+                padding: EdgeInsets.zero,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _navItem(0, Icons.home_rounded, t('الرئيسية', 'Home')),
+                    _navItem(1, Icons.menu_book_rounded, t('خططي', 'Plans')),
+                    const SizedBox(width: 48), // space for centered FAB
+                    _navItem(2, Icons.analytics_rounded, t('التحليلات', 'Stats')),
+                    _navItem(3, Icons.settings_rounded, t('الإعدادات', 'Settings')),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -621,7 +659,7 @@ class _MainShellState extends State<MainShell> {
 
     return SafeArea(
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 95),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
         children: [
           // Header
           Row(
@@ -642,6 +680,19 @@ class _MainShellState extends State<MainShell> {
                     ),
                   ],
                 ),
+              ),
+              IconButton(
+                tooltip: 'استوديو الصوتيات / Gym Beats',
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const AudioStudioScreen()),
+                ),
+                icon: const Icon(Icons.headphones_rounded, color: AppColors.primary),
+              ),
+              IconButton(
+                tooltip: 'مؤقت التمرين الذكي',
+                onPressed: () => showSmartGymTimerSheet(context),
+                icon: const Icon(Icons.timer_rounded, color: AppColors.accent),
               ),
               IconButton(
                 onPressed: () => showShareAchievementDialog(
