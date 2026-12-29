@@ -1,4 +1,10 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models.dart';
 import '../widgets/brand_widgets.dart';
@@ -181,6 +187,169 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Future<void> _exportBackup() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final prefsMap = <String, dynamic>{};
+      for (final key in prefs.getKeys()) {
+        prefsMap[key] = prefs.get(key);
+      }
+      final dir = await getApplicationDocumentsDirectory();
+      final filesMap = <String, String>{};
+      if (dir.existsSync()) {
+        for (final entity in dir.listSync()) {
+          if (entity is File) {
+            final name = entity.path.split('/').last;
+            if (name.endsWith('.jpg') ||
+                name.endsWith('.jpeg') ||
+                name.endsWith('.png') ||
+                name.endsWith('.gif') ||
+                name.endsWith('.mp4')) {
+              final bytes = await entity.readAsBytes();
+              if (bytes.length <= 8 * 1024 * 1024) {
+                filesMap[name] = base64Encode(bytes);
+              }
+            }
+          }
+        }
+      }
+      final payload = jsonEncode({
+        'version': 1,
+        'createdAt': DateTime.now().toIso8601String(),
+        'prefs': prefsMap,
+        'files': filesMap,
+      });
+      final backupFile = File(
+        '${dir.path}/riyadi_sihi_backup_${DateTime.now().millisecondsSinceEpoch}.json',
+      );
+      await backupFile.writeAsString(payload);
+      await Share.shareXFiles(
+        [XFile(backupFile.path)],
+        text: t('نسخة احتياطية كاملة - برنامج رياضي صحي', 'Full backup - Riyadi Sihi'),
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t('تم إنشاء النسخة الاحتياطية بنجاح ✓', 'Backup created successfully ✓'))),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t('تعذّر تصدير النسخة الاحتياطية', 'Could not export backup'))),
+        );
+      }
+    }
+  }
+
+  Future<void> _importBackup() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+      );
+      if (result == null || result.files.single.path == null) return;
+      final file = File(result.files.single.path!);
+      final decoded = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      final prefs = await SharedPreferences.getInstance();
+      final dir = await getApplicationDocumentsDirectory();
+
+      final prefsMap = Map<String, dynamic>.from(decoded['prefs'] ?? {});
+      for (final entry in prefsMap.entries) {
+        final v = entry.value;
+        if (v is bool) {
+          await prefs.setBool(entry.key, v);
+        } else if (v is int) {
+          await prefs.setInt(entry.key, v);
+        } else if (v is double) {
+          await prefs.setDouble(entry.key, v);
+        } else if (v is String) {
+          await prefs.setString(entry.key, v);
+        } else if (v is List) {
+          await prefs.setStringList(
+            entry.key,
+            v.map((e) => e.toString()).toList(),
+          );
+        }
+      }
+
+      final filesMap = Map<String, dynamic>.from(decoded['files'] ?? {});
+      for (final entry in filesMap.entries) {
+        final bytes = base64Decode(entry.value.toString());
+        await File('${dir.path}/${entry.key}').writeAsBytes(bytes);
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              t('تمت استعادة النسخة الاحتياطية بنجاح ✓ أعد فتح التطبيق لتحديث البيانات', 'Backup restored ✓ Restart app to refresh'),
+            ),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t('ملف النسخة الاحتياطية غير صالح', 'Invalid backup file'))),
+        );
+      }
+    }
+  }
+
+  void _showAboutDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: widget.isArabic ? TextDirection.rtl : TextDirection.ltr,
+        child: AlertDialog(
+          title: Row(
+            children: [
+              const Icon(Icons.info_rounded, color: AppColors.primary),
+              const SizedBox(width: 8),
+              Text(t('حول التطبيق', 'About App')),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Center(child: EngineerBrandBadge(size: 68, showNameBelow: true)),
+              const SizedBox(height: 12),
+              Text(
+                t('اسم التطبيق: برنامج رياضي صحي', 'App Name: Riyadi Sihi'),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                t('المطور: م. هيثم طاهر حبيب', 'Developer: Eng. Haitham Taher Habib'),
+                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: AppColors.primary),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                t('الإصدار: 1.3.0 (2026)', 'Version: 1.3.0 (2026)'),
+                style: const TextStyle(fontSize: 12.5, color: AppColors.secondary),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                t(
+                  'تطبيق متكامل لتنظيم التغذية اليومية وحساب السعرات وجداول التمارين التفاعلية وتمارين العسكريين والنسخ الاحتياطي المحلي.',
+                  'An all-in-one fitness, nutrition, interactive workout tables, military workouts, and local backup app.',
+                ),
+                style: const TextStyle(fontSize: 12.5, height: 1.5),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(t('إغلاق', 'Close')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isSignedIn = widget.authProvider.isNotEmpty;
@@ -189,63 +358,54 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
         children: [
-          const Center(child: EngineerBrandBadge(size: 72, showNameBelow: true)),
-          const SizedBox(height: 16),
-
-          // About the App Card (حول البرنامج)
+          // Backup & Restore Card (النسخ الاحتياطي المحلي)
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(14),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.info_rounded, color: AppColors.primary),
+                      const Icon(Icons.backup_rounded, color: AppColors.primary),
                       const SizedBox(width: 8),
                       Text(
-                        t('حول البرنامج', 'About the App'),
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        t('تصدير / استعادة نسخة احتياطية', 'Export / Restore Backup'),
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  Text(
-                    t('اسم التطبيق: برنامج رياضي صحي', 'App Name: Riyadi Sihi'),
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    t('رقم الإصدار: الإصدار 1.2.0 (2026)', 'Version: 1.2.0 (2026)'),
-                    style: const TextStyle(color: AppColors.secondary, fontWeight: FontWeight.w600, fontSize: 12.5),
-                  ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   Text(
                     t(
-                      'الهدف من البرنامج: مساعدة المستخدمين على تنظيم تغذيتهم اليومية، حساب السعرات الحرارية والماكروز بدقة، متابعة التمارين الرياضية والكورسات المخصصة، والوصول لأهدافهم الصحية بأسلوب ذكي وسهل.',
-                      'Goal: Help users organize daily nutrition, accurately track calories and macros, follow workouts and custom courses, and reach their health goals easily.',
+                      'احفظ كل بياناتك وجداولك وصورك في ملف واحد على الهاتف لحمايتها من الضياع.',
+                      'Save all your data, tables, and images into a single file to keep them safe.',
                     ),
-                    style: const TextStyle(fontSize: 12.5, height: 1.5),
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
                   ),
                   const SizedBox(height: 10),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.primary.withOpacity(0.35)),
-                    ),
-                    child: Text(
-                      t('تصميم وتطوير المبرمج م. هيثم طاهر حبيب',
-                          'Designed & Developed by Eng. Haitham Taher Habib'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: _exportBackup,
+                          icon: const Icon(Icons.upload_file_rounded, size: 18),
+                          label: Text(t('تصدير نسخة', 'Export')),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _importBackup,
+                          icon: const Icon(Icons.download_rounded, size: 18),
+                          label: Text(t('استعادة نسخة', 'Restore')),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -518,6 +678,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ],
               ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.info_outline_rounded, color: AppColors.primary),
+              title: Text(
+                t('حول التطبيق', 'About App'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text(
+                t('معلومات التطبيق والمطور (م. هيثم طاهر حبيب)', 'App & developer info'),
+                style: const TextStyle(fontSize: 12),
+              ),
+              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
+              onTap: _showAboutDialog,
             ),
           ),
         ],

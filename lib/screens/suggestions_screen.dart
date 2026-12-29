@@ -1,6 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../ai_service.dart';
 import '../models.dart';
 
 class SuggestionsScreen extends StatefulWidget {
@@ -27,15 +32,28 @@ class _SuggestionsScreenState extends State<SuggestionsScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tabCtrl;
 
-  // Tab 1: Exercise Encyclopedia
+  // Tab 1: Smart Nutrition with Free Search
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _selectedGoal = 'تنشيف / خسارة وزن';
+  bool _generatingPlan = false;
+  String _aiNutritionResult = '';
+  int _planSeed = 0;
+
+  // Tab 2: Custom Meal Plan (جدولي الغذائي الخاص)
+  List<Map<String, dynamic>> _customMeals = [];
+
+  // Tab 3: 12-Month Exercise Encyclopedia
   int _selectedMonth = 1; // 1..12
   String _selectedSpecialty = 'بناء الأجسام';
   bool _loadingDb = false;
   List<Map<String, dynamic>> _remoteExercises = [];
+  Map<String, List<Map<String, dynamic>>> _userMonthExercises = {};
 
-  // Tab 2: Smart Nutrition by Country & Goal
-  String _selectedGoal = 'تنشيف ونزول وزن';
-  String _selectedCountry = 'العراق';
+  static const List<String> _goals = [
+    'تنشيف / خسارة وزن',
+    'تضخيم وبناء عضل',
+    'ثبات ومحافظة',
+  ];
 
   static const List<String> _specialties = [
     'بناء الأجسام',
@@ -46,41 +64,60 @@ class _SuggestionsScreenState extends State<SuggestionsScreen>
     'اللياقة العامة',
   ];
 
-  static const List<String> _countries = [
-    'العراق',
-    'السعودية',
-    'الإمارات',
-    'مصر',
-    'الأردن',
-    'الكويت',
-    'الصين',
-    'المغرب',
-    'تركيا',
-  ];
-
-  static const List<String> _goals = [
-    'تنشيف ونزول وزن',
-    'تضخيم وبناء عضل',
-    'ثبات ومحافظة',
-  ];
-
   String get _levelForMonth {
     if (_selectedMonth <= 3) return 'مبتدئ';
     if (_selectedMonth <= 7) return 'متوسط';
     return 'محترف';
   }
 
+  String get _monthKey => '${_selectedSpecialty}_m$_selectedMonth';
+
   @override
   void initState() {
     super.initState();
-    _tabCtrl = TabController(length: 2, vsync: this);
+    _tabCtrl = TabController(length: 3, vsync: this);
+    _loadLocalData();
     _fetchFreeExerciseDb();
   }
 
   @override
   void dispose() {
     _tabCtrl.dispose();
+    _searchCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadLocalData() async {
+    final p = await SharedPreferences.getInstance();
+    final cmStr = p.getString('custom_meal_plan_v1');
+    if (cmStr != null && cmStr.isNotEmpty) {
+      try {
+        _customMeals = List<Map<String, dynamic>>.from(jsonDecode(cmStr));
+      } catch (_) {}
+    }
+    final ueStr = p.getString('user_month_exercises_v1');
+    if (ueStr != null && ueStr.isNotEmpty) {
+      try {
+        final map = Map<String, dynamic>.from(jsonDecode(ueStr));
+        _userMonthExercises = map.map(
+          (k, v) => MapEntry(k, List<Map<String, dynamic>>.from(v as List)),
+        );
+      } catch (_) {}
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _saveCustomMeals() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString('custom_meal_plan_v1', jsonEncode(_customMeals));
+  }
+
+  Future<void> _saveUserMonthExercises() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString(
+      'user_month_exercises_v1',
+      jsonEncode(_userMonthExercises),
+    );
   }
 
   Future<void> _fetchFreeExerciseDb() async {
@@ -102,10 +139,250 @@ class _SuggestionsScreenState extends State<SuggestionsScreen>
         }
       }
     } catch (_) {
-      // Fallback curated list shown automatically below.
+      // Offline fallback curated list is always available.
     } finally {
       if (mounted) setState(() => _loadingDb = false);
     }
+  }
+
+  Future<void> _generateSmartNutritionPlan() async {
+    final query = _searchCtrl.text.trim();
+    _planSeed++;
+    setState(() => _generatingPlan = true);
+    try {
+      final prompt =
+          'اقترح خطة غذائية يومية متنوعة وغير مكررة (خيار رقم $_planSeed) بالعربية تناسب هدف "$_selectedGoal"'
+          '${query.isNotEmpty ? ' وتعتمد على بحث المستخدم: "$query"' : ''}. '
+          'الوزن الحالي: ${widget.currentWeight} كغ، الهدف: ${widget.targetWeight} كغ، السعرات المستهدفة: ${widget.targetCal}. '
+          'أضف: 1) وجبات متنوعة (فطور/غداء/عشاء/سناك) مع السعرات والبروتين، '
+          '2) مقارن البدائل الصحية الذكي (بدائل أقل سعرات وأعلى فائدة)، '
+          '3) إرشادات طبية وعلمية دقيقة.';
+      final res = await AiService.askCoach(
+        prompt: prompt,
+        contextSummary: 'بحث حر في التغذية الذكية',
+      );
+      if (mounted) {
+        setState(() => _aiNutritionResult = res);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _aiNutritionResult = _fallbackDiversePlan(query);
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _generatingPlan = false);
+    }
+  }
+
+  String _fallbackDiversePlan(String query) {
+    final variants = [
+      '• فطور: شوفان بالحليب الخالي الدسم + موزة + بذور شيا (~380 سعرة | 18غ بروتين)\n'
+          '• غداء: صدر دجاج مشوي بالأعشاب + كينوا أو أرز بسمتي + سلطة خضراء (~520 سعرة | 45غ بروتين)\n'
+          '• سناك: زبادي يوناني مع حفنة لوز نيء (~210 سعرة | 17غ بروتين)\n'
+          '• عشاء: تونة مصفاة مع خضار مشوية وخبز أسمر (~360 سعرة | 34غ بروتين)',
+      '• فطور: 3 بيض أومليت بالسبانخ والطماطم + توست أسمر (~390 سعرة | 25غ بروتين)\n'
+          '• غداء: سمك سلمون أو فيليه مشوي + بطاطا حلوة مشوية + بروكلي (~540 سعرة | 42غ بروتين)\n'
+          '• سناك: تفاحة مع ملعقة زبدة فول سوداني طبيعية (~195 سعرة | 6غ بروتين)\n'
+          '• عشاء: جبن قريش مع خيار وزيت زيتون خفيف (~280 سعرة | 28غ بروتين)',
+      '• فطور: سموذي بروتين بالتوت والشوفان وحليب اللوز (~360 سعرة | 28غ بروتين)\n'
+          '• غداء: لحم بقري قليل الدهن مشوي + برغل + سلطة جرجير (~560 سعرة | 44غ بروتين)\n'
+          '• سناك: حمص مسلوق متبل بالليمون والكمون (~180 سعرة | 10غ بروتين)\n'
+          '• عشاء: ديك رومي مشوي مع شوربة عدس خفيفة (~340 سعرة | 35غ بروتين)',
+    ];
+    final chosen = variants[_planSeed % variants.length];
+    return 'خطة مقترحة لهدف ($_selectedGoal)${query.isNotEmpty ? ' بناءً على "$query"' : ''}:\n\n'
+        '$chosen\n\n'
+        '🔄 مقارن البدائل الصحية:\n'
+        '• الأرز الأبيض → برغل أو كينوا (ألياف أعلى وامتصاص أبطأ).\n'
+        '• العصائر المحلاة → فاكهة كاملة أو ماء بالنعناع والليمون.\n'
+        '• القلي بالزيت → الشوي أو القلاية الهوائية لتوفير 180–250 سعرة.\n\n'
+        '🩺 إرشاد علمي: احرص على شرب 35 مل ماء لكل كغ من وزنك وتوزيع البروتين على 3–4 وجبات يومياً.';
+  }
+
+  Future<void> _showAddCustomMealDialog() async {
+    final nameCtrl = TextEditingController();
+    final calCtrl = TextEditingController();
+    final notesCtrl = TextEditingController();
+    String category = 'الفطور';
+    String imagePath = '';
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: const Text('إضافة وجبة لجدولي الخاص'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<String>(
+                    value: category,
+                    decoration: const InputDecoration(labelText: 'التصنيف'),
+                    items: const ['الفطور', 'الغداء', 'العشاء', 'سناك']
+                        .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                        .toList(),
+                    onChanged: (v) => setDlg(() => category = v ?? 'الفطور'),
+                  ),
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(labelText: 'اسم الوجبة'),
+                  ),
+                  TextField(
+                    controller: calCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'السعرات (اختياري)'),
+                  ),
+                  TextField(
+                    controller: notesCtrl,
+                    decoration: const InputDecoration(labelText: 'ملاحظات أو مكونات'),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      try {
+                        final picked = await ImagePicker().pickImage(
+                          source: ImageSource.gallery,
+                          imageQuality: 80,
+                        );
+                        if (picked != null) {
+                          final dir = await getApplicationDocumentsDirectory();
+                          final ext = picked.path.contains('.')
+                              ? picked.path.split('.').last
+                              : 'jpg';
+                          final dest = File(
+                            '${dir.path}/meal_${DateTime.now().millisecondsSinceEpoch}.$ext',
+                          );
+                          await File(picked.path).copy(dest.path);
+                          setDlg(() => imagePath = dest.path);
+                        }
+                      } catch (_) {}
+                    },
+                    icon: const Icon(Icons.add_a_photo_rounded),
+                    label: Text(
+                      imagePath.isEmpty ? 'إرفاق صورة للطبق' : 'تم إرفاق الصورة ✓',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('إلغاء'),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  if (nameCtrl.text.trim().isEmpty) return;
+                  setState(() {
+                    _customMeals.add({
+                      'id': DateTime.now().millisecondsSinceEpoch.toString(),
+                      'category': category,
+                      'name': nameCtrl.text.trim(),
+                      'calories': int.tryParse(calCtrl.text.trim()) ?? 0,
+                      'notes': notesCtrl.text.trim(),
+                      'imagePath': imagePath,
+                    });
+                  });
+                  _saveCustomMeals();
+                  Navigator.pop(ctx);
+                },
+                child: const Text('حفظ'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showAddCustomMonthExerciseDialog() async {
+    final nameCtrl = TextEditingController();
+    final benefitCtrl = TextEditingController();
+    final howCtrl = TextEditingController();
+    String imagePath = '';
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: Text('إضافة تمرين - شهر $_selectedMonth'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(labelText: 'اسم التمرين'),
+                  ),
+                  TextField(
+                    controller: benefitCtrl,
+                    decoration: const InputDecoration(labelText: 'الفائدة / العضلة المستهدفة'),
+                  ),
+                  TextField(
+                    controller: howCtrl,
+                    decoration: const InputDecoration(labelText: 'طريقة الأداء'),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      try {
+                        final picked = await ImagePicker().pickImage(
+                          source: ImageSource.gallery,
+                          imageQuality: 80,
+                        );
+                        if (picked != null) {
+                          final dir = await getApplicationDocumentsDirectory();
+                          final ext = picked.path.contains('.')
+                              ? picked.path.split('.').last
+                              : 'jpg';
+                          final dest = File(
+                            '${dir.path}/month_ex_${DateTime.now().millisecondsSinceEpoch}.$ext',
+                          );
+                          await File(picked.path).copy(dest.path);
+                          setDlg(() => imagePath = dest.path);
+                        }
+                      } catch (_) {}
+                    },
+                    icon: const Icon(Icons.image_rounded),
+                    label: Text(
+                      imagePath.isEmpty ? 'إرفاق صورة للتمرين' : 'تم إرفاق الصورة ✓',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('إلغاء'),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  if (nameCtrl.text.trim().isEmpty) return;
+                  setState(() {
+                    final list = _userMonthExercises.putIfAbsent(_monthKey, () => []);
+                    list.add({
+                      'name': nameCtrl.text.trim(),
+                      'muscles': benefitCtrl.text.trim(),
+                      'how': howCtrl.text.trim(),
+                      'localImage': imagePath,
+                    });
+                  });
+                  _saveUserMonthExercises();
+                  Navigator.pop(ctx);
+                },
+                child: const Text('إضافة'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   List<Map<String, String>> _curatedExercises() {
@@ -212,7 +489,6 @@ class _SuggestionsScreenState extends State<SuggestionsScreen>
         .map((e) => {...e, 'reps': reps, 'rest': rest})
         .toList();
 
-    // Append matching items from Free Exercise DB when loaded online.
     for (final rx in _remoteExercises.take(6)) {
       final rawName = (rx['name'] ?? '').toString();
       final imgs = (rx['images'] as List?) ?? const [];
@@ -224,329 +500,299 @@ class _SuggestionsScreenState extends State<SuggestionsScreen>
         list.add({
           'name': rawName,
           'muscles': primary.isEmpty ? _selectedSpecialty : primary,
-          'how': 'تمرين من قاعدة البيانات العالمية (${_selectedSpecialty} - الشهر $_selectedMonth). التزم بالأداء البطيء والتنفس المنتظم.',
+          'how': 'تمرين من قاعدة البيانات العالمية ($_selectedSpecialty - الشهر $_selectedMonth). التزم بالأداء البطيء والتنفس المنتظم.',
           'image': imgUrl,
           'reps': reps,
           'rest': rest,
         });
       }
     }
-
     return list;
-  }
-
-  List<MealLog> _mealsForCountryAndGoal() {
-    final w = widget.currentWeight.clamp(45.0, 160.0);
-    final mult = _selectedGoal.contains('تضخيم')
-        ? 1.25
-        : (_selectedGoal.contains('تنشيف') ? 0.88 : 1.0);
-    int scaleCal(int c) => (c * mult * (w / 80.0)).round().clamp(140, 950);
-    int scaleMacro(int m) => (m * mult * (w / 80.0)).round().clamp(1, 140);
-
-    final byCountry = <String, List<Map<String, dynamic>>>{
-      'العراق': [
-        {'cat': 'فطور', 'name': 'بيض مسلوق + صمون أسمر + خيار وطماطة', 'cal': 370, 'p': 24, 'c': 38, 'f': 13},
-        {'cat': 'غداء', 'name': 'صدر دجاج مشوي 150 غم + 4 ملاعق تمن + زلاطة', 'cal': 430, 'p': 46, 'c': 36, 'f': 8},
-        {'cat': 'عشاء', 'name': 'سمك مسكوف مشوي خفيف + خضار مشوية', 'cal': 390, 'p': 38, 'c': 10, 'f': 20},
-        {'cat': 'سناك', 'name': 'لبن / روبة قليلة الدسم + 3 حبات تمر', 'cal': 190, 'p': 11, 'c': 28, 'f': 4},
-      ],
-      'السعودية': [
-        {'cat': 'فطور', 'name': 'فول مطبوخ + بيضتين + خبز بر', 'cal': 390, 'p': 22, 'c': 44, 'f': 12},
-        {'cat': 'غداء', 'name': 'كبسة صدر دجاج صحية بقليل زيت + سلطة', 'cal': 470, 'p': 42, 'c': 48, 'f': 10},
-        {'cat': 'عشاء', 'name': 'شيش طاووق مشوي + تبولة', 'cal': 360, 'p': 38, 'c': 16, 'f': 14},
-      ],
-      'الإمارات': [
-        {'cat': 'فطور', 'name': 'شوفان بالحليب + بذور الشيا + موز', 'cal': 360, 'p': 16, 'c': 52, 'f': 9},
-        {'cat': 'غداء', 'name': 'مجبوس دجاج خفيف + سلطة جرجير', 'cal': 450, 'p': 40, 'c': 46, 'f': 10},
-        {'cat': 'عشاء', 'name': 'سمك هامور مشوي + خضار سوتيه', 'cal': 380, 'p': 39, 'c': 12, 'f': 17},
-      ],
-      'مصر': [
-        {'cat': 'فطور', 'name': 'فول بالليمون والكمون + بيضتين + رغيف بلدي', 'cal': 400, 'p': 23, 'c': 46, 'f': 12},
-        {'cat': 'غداء', 'name': 'صدور فراخ مشوية + أرز مصري + سلطة بلدي', 'cal': 440, 'p': 44, 'c': 40, 'f': 9},
-        {'cat': 'عشاء', 'name': 'جبنة قريش بزيت زيتون خفيف + طماطم وخيار', 'cal': 270, 'p': 26, 'c': 10, 'f': 13},
-      ],
-      'الأردن': [
-        {'cat': 'فطور', 'name': 'لبنة قليلة الدسم + زعتر + بيض مسلوق + خبز أسمر', 'cal': 360, 'p': 21, 'c': 36, 'f': 14},
-        {'cat': 'غداء', 'name': 'دجاج مشوي بالفرن + فريكة مطبوخة + سلطة', 'cal': 440, 'p': 43, 'c': 39, 'f': 10},
-        {'cat': 'عشاء', 'name': 'تونة بالماء + حمص خفيف + خضار طازجة', 'cal': 320, 'p': 32, 'c': 20, 'f': 11},
-      ],
-      'الصين': [
-        {'cat': 'فطور', 'name': 'عصيدة أرز (كونجي) مع بيض مسلوق وبصل أخضر', 'cal': 330, 'p': 18, 'c': 44, 'f': 8},
-        {'cat': 'غداء', 'name': 'صدر دجاج مطهو بالبخار + أرز أبيض + بروكلي', 'cal': 420, 'p': 44, 'c': 42, 'f': 7},
-        {'cat': 'عشاء', 'name': 'توفو مشوي مع خضار مقلية بزيت السمسم الخفيف', 'cal': 340, 'p': 26, 'c': 22, 'f': 15},
-      ],
-    };
-
-    final selectedList = byCountry[_selectedCountry] ?? byCountry['العراق']!;
-    return selectedList.map((m) {
-      return MealLog(
-        category: m['cat'] as String,
-        name: m['name'] as String,
-        calories: scaleCal(m['cal'] as int),
-        protein: scaleMacro(m['p'] as int),
-        carbs: scaleMacro(m['c'] as int),
-        fat: scaleMacro(m['f'] as int),
-        time: formatTimeNow(),
-        breakdown: 'مقترح مخصص لدولة $_selectedCountry • هدف: $_selectedGoal',
-      );
-    }).toList();
-  }
-
-  void _showExerciseDetail(Map<String, String> ex) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if ((ex['image'] ?? '').isNotEmpty)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: Image.network(
-                    ex['image']!,
-                    height: 180,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      height: 120,
-                      color: Colors.grey.withOpacity(0.15),
-                      child: const Icon(Icons.fitness_center_rounded, size: 48, color: AppColors.primary),
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 12),
-              Text(ex['name'] ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 6),
-              Text(
-                'العضلات المستهدفة: ${ex['muscles']}',
-                style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600, fontSize: 13),
-              ),
-              const SizedBox(height: 8),
-              Text(ex['how'] ?? '', style: const TextStyle(fontSize: 13.5, height: 1.5)),
-              const SizedBox(height: 8),
-              Text(
-                'البرنامج المقترح (الشهر $_selectedMonth • $_levelForMonth): ${ex['reps']} • راحة ${ex['rest']} ثانية',
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('أضف إلى كورسي التدريبي'),
-                onPressed: () {
-                  widget.onAddExerciseToCourse?.call(
-                    ex['name'] ?? 'تمرين',
-                    ex['reps'] ?? '4 × 12',
-                    int.tryParse(ex['rest'] ?? '60') ?? 60,
-                  );
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('تمت إضافة "${ex['name']}" إلى كورسك التدريبي')),
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final exercises = _curatedExercises();
-    final meals = _mealsForCountryAndGoal();
-
     return Scaffold(
       appBar: AppBar(
-        title: const Text('اقتراحات ذكية'),
+        title: const Text('اقتراحات'),
         bottom: TabBar(
           controller: _tabCtrl,
           indicatorColor: AppColors.primary,
           labelColor: AppColors.primary,
           tabs: const [
-            Tab(icon: Icon(Icons.fitness_center_rounded), text: 'موسوعة التمارين'),
-            Tab(icon: Icon(Icons.public_rounded), text: 'تغذية حسب البلد'),
+            Tab(text: 'التغذية الذكية'),
+            Tab(text: 'جدولي الخاص'),
+            Tab(text: 'موسوعة 12 شهر'),
           ],
         ),
       ),
-      body: SafeArea(
-        top: false,
-        child: TabBarView(
-          controller: _tabCtrl,
-          children: [
-            // TAB 1: Exercise Encyclopedia (Months 1..12)
-            ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
-              children: [
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'المسار التدريبي: الشهر \u200F$_selectedMonth\u200F ($_levelForMonth)',
-                              style: const TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                            if (_loadingDb)
-                              const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        SizedBox(
-                          height: 36,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: 12,
-                            separatorBuilder: (_, __) => const SizedBox(width: 6),
-                            itemBuilder: (_, i) {
-                              final m = i + 1;
-                              return ChoiceChip(
-                                label: Text('ش$m'),
-                                selected: _selectedMonth == m,
-                                onSelected: (_) => setState(() => _selectedMonth = m),
-                                visualDensity: VisualDensity.compact,
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: _specialties.map((sp) {
-                            return ChoiceChip(
-                              label: Text(sp),
-                              selected: _selectedSpecialty == sp,
-                              onSelected: (_) => setState(() => _selectedSpecialty = sp),
-                              visualDensity: VisualDensity.compact,
-                            );
-                          }).toList(),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                ...exercises.map((ex) => Card(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      child: ListTile(
-                        leading: ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: (ex['image'] ?? '').isNotEmpty
-                              ? Image.network(
-                                  ex['image']!,
-                                  width: 56,
-                                  height: 56,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => const Icon(
-                                    Icons.fitness_center_rounded,
-                                    color: AppColors.primary,
-                                  ),
-                                )
-                              : const Icon(Icons.fitness_center_rounded, color: AppColors.primary),
-                        ),
-                        title: Text(ex['name'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
-                        subtitle: Text('${ex['muscles']} • ${ex['reps']}'),
-                        trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 15),
-                        onTap: () => _showExerciseDetail(ex),
-                      ),
-                    )),
-              ],
-            ),
+      body: TabBarView(
+        controller: _tabCtrl,
+        children: [
+          _buildSmartNutritionTab(),
+          _buildCustomMealPlanTab(),
+          _buildEncyclopediaTab(),
+        ],
+      ),
+    );
+  }
 
-            // TAB 2: Smart Nutrition by Country & Goal
-            ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
-              children: [
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Text('اختر البلد والهدف لتوليد خطة وجبات محلية دقيقة:',
-                            style: TextStyle(fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 10),
-                        DropdownButtonFormField<String>(
-                          value: _selectedCountry,
-                          decoration: const InputDecoration(
-                            labelText: 'البلد / الدولة',
-                            border: OutlineInputBorder(),
-                            isDense: true,
-                          ),
-                          items: _countries
-                              .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                              .toList(),
-                          onChanged: (v) => setState(() => _selectedCountry = v ?? 'العراق'),
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: _goals.map((g) {
-                            return ChoiceChip(
-                              label: Text(g),
-                              selected: _selectedGoal == g,
-                              onSelected: (_) => setState(() => _selectedGoal = g),
-                              visualDensity: VisualDensity.compact,
-                            );
-                          }).toList(),
-                        ),
-                      ],
+  Widget _buildSmartNutritionTab() {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 110),
+      children: [
+        TextField(
+          controller: _searchCtrl,
+          decoration: InputDecoration(
+            hintText: 'ابحث بحرية عن أي أكلة، نظام غذائي، أو هدف...',
+            prefixIcon: const Icon(Icons.search_rounded),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+            filled: true,
+          ),
+          onSubmitted: (_) => _generateSmartNutritionPlan(),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          children: _goals.map((g) {
+            final selected = _selectedGoal == g;
+            return ChoiceChip(
+              label: Text(g, style: const TextStyle(fontSize: 12)),
+              selected: selected,
+              onSelected: (_) => setState(() => _selectedGoal = g),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 10),
+        ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          onPressed: _generatingPlan ? null : _generateSmartNutritionPlan,
+          icon: _generatingPlan
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                )
+              : const Icon(Icons.auto_awesome_rounded),
+          label: Text(
+            _generatingPlan ? 'جاري توليد خطة متنوعة...' : 'توليد خطة غذائية ذكية جديدة',
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+        ),
+        const SizedBox(height: 14),
+        if (_aiNutritionResult.isNotEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: SelectableText(
+                _aiNutritionResult,
+                style: const TextStyle(fontSize: 13.5, height: 1.6),
+              ),
+            ),
+          )
+        else
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  Text('مقارن البدائل الصحية الذكي', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                  SizedBox(height: 6),
+                  Text('• الخبز الأبيض → خبز الشوفان أو الأسمر الكامل (شبع أطول وسكر أكثر استقراراً).', style: TextStyle(fontSize: 12.5)),
+                  Text('• المقليات → المشويات أو القلاية الهوائية (توفير 180–250 سعرة).', style: TextStyle(fontSize: 12.5)),
+                  Text('• المشروبات الغازية → ماء فوار بالليمون أو شاي مثلج بدون سكر.', style: TextStyle(fontSize: 12.5)),
+                  SizedBox(height: 8),
+                  Text('🩺 اكتب في شريط البحث أعلاه واضغط توليد للحصول على خطة يومية مختلفة ومتكاملة.', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildCustomMealPlanTab() {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 110),
+      children: [
+        ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          onPressed: _showAddCustomMealDialog,
+          icon: const Icon(Icons.add_rounded),
+          label: const Text('إضافة وجبة إلى جدولي الغذائي الخاص', style: TextStyle(fontWeight: FontWeight.bold)),
+        ),
+        const SizedBox(height: 12),
+        if (_customMeals.isEmpty)
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(18),
+              child: Text(
+                'جدولك الغذائي الخاص فارغ حالياً — اضغط الزر أعلاه لإضافة وجباتك مع صورة لكل طبق.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.grey),
+              ),
+            ),
+          ),
+        ..._customMeals.map((m) {
+          final img = (m['imagePath'] ?? '').toString();
+          final hasImg = img.isNotEmpty && File(img).existsSync();
+          return Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            child: ListTile(
+              leading: hasImg
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.file(File(img), width: 52, height: 52, fit: BoxFit.cover),
+                    )
+                  : const CircleAvatar(
+                      backgroundColor: AppColors.primary,
+                      child: Icon(Icons.restaurant_rounded, color: Colors.white),
                     ),
-                  ),
+              title: Text(m['name'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text('${m['category']} • ${m['calories']} سعرة${(m['notes'] ?? '').toString().isNotEmpty ? '\n${m['notes']}' : ''}'),
+              trailing: IconButton(
+                icon: const Icon(Icons.delete_outline_rounded, color: AppColors.danger),
+                onPressed: () {
+                  setState(() => _customMeals.removeWhere((x) => x['id'] == m['id']));
+                  _saveCustomMeals();
+                },
+              ),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildEncyclopediaTab() {
+    final curated = _curatedExercises();
+    final customList = _userMonthExercises[_monthKey] ?? [];
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: _specialties.map((s) {
+              final active = _selectedSpecialty == s;
+              return Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: ChoiceChip(
+                  label: Text(s, style: const TextStyle(fontSize: 11.5)),
+                  selected: active,
+                  onSelected: (_) => setState(() => _selectedSpecialty = s),
                 ),
-                const SizedBox(height: 10),
-                ...meals.map((m) => Card(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      child: ListTile(
-                        title: Text(m.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
-                        subtitle: Text(
-                          '${m.category} • \u200F${m.calories}\u200F سعرة (بروتين \u200F${m.protein}\u200Fغ • كارب \u200F${m.carbs}\u200Fغ • دهون \u200F${m.fat}\u200Fغ)',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        trailing: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          onPressed: () {
-                            widget.onAddMeal(m);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('تمت إضافة "${m.name}" إلى يومك')),
-                            );
-                          },
-                          child: const Text('إضافة'),
-                        ),
-                      ),
-                    )),
-              ],
+              );
+            }).toList(),
+          ),
+        ),
+        const SizedBox(height: 8),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: List.generate(12, (idx) {
+              final m = idx + 1;
+              final active = _selectedMonth == m;
+              return Padding(
+                padding: const EdgeInsets.only(left: 6),
+                child: ChoiceChip(
+                  label: Text('شهر $m', style: const TextStyle(fontSize: 11.5)),
+                  selected: active,
+                  onSelected: (_) => setState(() => _selectedMonth = m),
+                ),
+              );
+            }),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Text('المستوى: $_levelForMonth', style: const TextStyle(fontWeight: FontWeight.bold)),
+            const Spacer(),
+            TextButton.icon(
+              onPressed: _showAddCustomMonthExerciseDialog,
+              icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+              label: const Text('إضافة تمريني لهذا الشهر'),
             ),
           ],
         ),
-      ),
+        if (_loadingDb)
+          const Padding(
+            padding: EdgeInsets.all(8),
+            child: LinearProgressIndicator(),
+          ),
+        ...customList.map((e) {
+          final img = (e['localImage'] ?? '').toString();
+          final hasImg = img.isNotEmpty && File(img).existsSync();
+          return Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            child: ListTile(
+              leading: hasImg
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.file(File(img), width: 56, height: 56, fit: BoxFit.cover),
+                    )
+                  : const Icon(Icons.star_rounded, color: AppColors.accent),
+              title: Text(e['name'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text('${e['muscles']}\n${e['how']}'),
+            ),
+          );
+        }),
+        ...curated.map((e) => Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if ((e['image'] ?? '').isNotEmpty)
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.network(
+                          e['image']!,
+                          width: 72,
+                          height: 72,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            width: 72,
+                            height: 72,
+                            color: Colors.grey.withOpacity(0.2),
+                            child: const Icon(Icons.fitness_center_rounded),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(e['name'] ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+                          const SizedBox(height: 2),
+                          Text('الفائدة: ${e['muscles']}', style: const TextStyle(fontSize: 11.5, color: AppColors.primary)),
+                          const SizedBox(height: 2),
+                          Text(e['how'] ?? '', style: const TextStyle(fontSize: 11.5, color: Colors.grey)),
+                          const SizedBox(height: 4),
+                          Text('${e['reps']} • راحة ${e['rest']} ث', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )),
+      ],
     );
   }
 }
