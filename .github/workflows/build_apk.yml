@@ -47,15 +47,16 @@ jobs:
         run: |
           sed -i 's/android:label="[^"]*"/android:label="برنامج رياضي صحي"/' android/app/src/main/AndroidManifest.xml
           python3 -c '
-          import os, re
-          for path in ["android/app/build.gradle", "android/app/build.gradle.kts"]:
-              if os.path.exists(path):
+          import os, re, glob
+          for path in glob.glob("android/**/*.gradle*", recursive=True):
+              if os.path.isfile(path):
                   s = open(path).read()
+                  s = re.sub(r"ext\.kotlin_version\s*=.*", "ext.kotlin_version = \"1.9.24\"", s)
                   s = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 23", s)
                   s = re.sub(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 23", s)
                   s = re.sub(r"minSdk\s*=\s*21", "minSdk = 23", s)
                   s = re.sub(r"minSdkVersion\s+21", "minSdkVersion 23", s)
-                  if "multiDexEnabled" not in s:
+                  if "app/build.gradle" in path and "multiDexEnabled" not in s:
                       if path.endswith(".kts"):
                           s = s.replace("minSdk = 23", "minSdk = 23\n        multiDexEnabled = true", 1)
                       else:
@@ -78,9 +79,7 @@ jobs:
       - name: Generate App Icon
         run: dart run flutter_launcher_icons
       - name: Build APK
-        run: |
-          find android -type f \( -name "*.gradle" -o -name "*.kts" \) -exec sed -i 's/<latest-version>/1.9.24/g' {} +
-          flutter build apk --release
+        run: flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
           name: Riyadi-Sihi-APK
