@@ -15,6 +15,8 @@ import 'screens/settings_screen.dart';
 import 'screens/add_food_method_sheet.dart';
 import 'screens/audio_studio_screen.dart';
 import 'screens/smart_timer_sheet.dart';
+import 'screens/suggestions_screen.dart';
+import 'screens/course_table_screen.dart';
 import 'services/audio_studio_service.dart';
 import 'services/auth_service.dart';
 import 'widgets/smart_nutrition_widgets.dart';
@@ -568,6 +570,15 @@ class _MainShellState extends State<MainShell> {
           });
         },
       ),
+      SuggestionsScreen(
+        currentWeight: _currentWeight,
+        targetWeight: _targetWeight,
+        targetCal: _targetCal,
+        onAddMeal: (m) {
+          setState(() => _meals.add(m));
+          _saveAll();
+        },
+      ),
     ];
 
     return Scaffold(
@@ -576,7 +587,7 @@ class _MainShellState extends State<MainShell> {
         duration: const Duration(milliseconds: 260),
         child: pages[_tabIndex],
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       floatingActionButton: FloatingActionButton(
         onPressed: _openQuickAddMenu,
         backgroundColor: AppColors.primary,
@@ -608,7 +619,8 @@ class _MainShellState extends State<MainShell> {
                   children: [
                     _navItem(0, Icons.home_rounded, t('الرئيسية', 'Home')),
                     _navItem(1, Icons.menu_book_rounded, t('خططي', 'Plans')),
-                    const SizedBox(width: 48), // space for centered FAB
+                    _navItem(4, Icons.auto_awesome_rounded, t('اقتراحات', 'Explore')),
+                    const SizedBox(width: 44), // space for centered FAB
                     _navItem(2, Icons.analytics_rounded, t('التحليلات', 'Stats')),
                     _navItem(3, Icons.settings_rounded, t('الإعدادات', 'Settings')),
                   ],
@@ -769,6 +781,15 @@ class _MainShellState extends State<MainShell> {
                   avatar: const Icon(Icons.pan_tool_rounded, size: 16, color: AppColors.secondary),
                   label: const Text('دليل القياس باليد'),
                   onPressed: () => showPortionGuideSheet(context),
+                ),
+                const SizedBox(width: 8),
+                ActionChip(
+                  avatar: const Icon(Icons.table_chart_rounded, size: 16, color: AppColors.purple),
+                  label: const Text('جدول الكورس التدريبي'),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const CourseTableScreen()),
+                  ),
                 ),
               ],
             ),
