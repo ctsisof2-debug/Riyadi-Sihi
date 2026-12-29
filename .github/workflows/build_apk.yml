@@ -64,6 +64,15 @@ jobs:
                   open(path, "w").write(s)
                   print("PATCHED", path)
           '
+          if [ -f "android_signing/release-keystore.jks" ]; then
+            cp android_signing/release-keystore.jks android/app/release-keystore.jks
+            cat << 'EOF' > android/key.properties
+          storePassword=RiyadiSihi2026
+          keyPassword=RiyadiSihi2026
+          keyAlias=riyadisihi
+          storeFile=release-keystore.jks
+          EOF
+          fi
       - name: Get dependencies
         run: flutter pub get
       - name: Generate App Icon

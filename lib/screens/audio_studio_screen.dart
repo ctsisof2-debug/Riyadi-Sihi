@@ -113,7 +113,7 @@ class AudioMiniPlayerBar extends StatelessWidget {
                   backgroundColor: Colors.white12,
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
                   child: Row(
                     children: [
                       Container(
@@ -145,6 +145,7 @@ class AudioMiniPlayerBar extends StatelessWidget {
                         ),
                       ),
                       IconButton(
+                        visualDensity: VisualDensity.compact,
                         icon: Icon(
                           service.isPlaying ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded,
                           color: AppColors.primary,
@@ -153,8 +154,15 @@ class AudioMiniPlayerBar extends StatelessWidget {
                         onPressed: service.togglePlayPause,
                       ),
                       IconButton(
+                        visualDensity: VisualDensity.compact,
                         icon: const Icon(Icons.skip_next_rounded, color: Colors.white70),
                         onPressed: service.playNext,
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: 'إغلاق المشغل',
+                        icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 22),
+                        onPressed: service.stopAndClear,
                       ),
                     ],
                   ),

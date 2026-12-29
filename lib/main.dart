@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'models.dart';
 import 'widgets/brand_widgets.dart';
@@ -160,6 +162,7 @@ class _MainShellState extends State<MainShell> {
   int _homeTabIndex = 0; // 0: الوجبات, 1: التمارين, 2: الصحة
 
   String _userName = '';
+  String _avatarPath = '';
   String _authEmail = '';
   String _authProvider = '';
   String _gender = 'male';
@@ -203,6 +206,7 @@ class _MainShellState extends State<MainShell> {
     setState(() {
       _profileCompleted = savedDone && savedName.trim().isNotEmpty;
       _userName = savedName;
+      _avatarPath = p.getString('avatarPath') ?? '';
       _authEmail = p.getString('authEmail') ?? '';
       _authProvider = p.getString('authProvider') ?? '';
       _gender = p.getString('gender') ?? 'male';
@@ -247,6 +251,7 @@ class _MainShellState extends State<MainShell> {
     final p = await SharedPreferences.getInstance();
     await p.setBool('profileCompleted', _profileCompleted);
     await p.setString('userName', _userName);
+    await p.setString('avatarPath', _avatarPath);
     await p.setString('authEmail', _authEmail);
     await p.setString('authProvider', _authProvider);
     await p.setString('gender', _gender);
@@ -571,8 +576,7 @@ class _MainShellState extends State<MainShell> {
         duration: const Duration(milliseconds: 260),
         child: pages[_tabIndex],
       ),
-      // Elevated center-docked FAB so it NEVER overlaps bottom nav items or Settings
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       floatingActionButton: FloatingActionButton(
         onPressed: _openQuickAddMenu,
         backgroundColor: AppColors.primary,
@@ -664,7 +668,26 @@ class _MainShellState extends State<MainShell> {
           // Header
           Row(
             children: [
-              const EngineerBrandBadge(size: 46),
+              GestureDetector(
+                onTap: () async {
+                  try {
+                    final picked = await ImagePicker().pickImage(
+                      source: ImageSource.gallery,
+                      imageQuality: 80,
+                    );
+                    if (picked != null) {
+                      setState(() => _avatarPath = picked.path);
+                      await _saveAll();
+                    }
+                  } catch (_) {}
+                },
+                child: _avatarPath.isNotEmpty && File(_avatarPath).existsSync()
+                    ? CircleAvatar(
+                        radius: 23,
+                        backgroundImage: FileImage(File(_avatarPath)),
+                      )
+                    : const EngineerBrandBadge(size: 46),
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -710,7 +733,158 @@ class _MainShellState extends State<MainShell> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
+          // Smart Tools Quick Strip
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                ActionChip(
+                  avatar: const Icon(Icons.restaurant_menu_rounded, size: 16, color: AppColors.primary),
+                  label: const Text('شنو آكل حسب المتبقي؟'),
+                  onPressed: () => showSmartMealSuggesterSheet(
+                    context,
+                    remainingCal: remainingCal,
+                    remainingProtein: (_targetProtein - eatenP).clamp(0, 300),
+                    onAddMeal: (m) {
+                      setState(() => _meals.add(m));
+                      _saveAll();
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ActionChip(
+                  avatar: const Icon(Icons.star_rounded, size: 16, color: AppColors.accent),
+                  label: const Text('المفضلة'),
+                  onPressed: () => showFavoriteMealsSheet(
+                    context,
+                    onAddMeal: (m) {
+                      setState(() => _meals.add(m));
+                      _saveAll();
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ActionChip(
+                  avatar: const Icon(Icons.pan_tool_rounded, size: 16, color: AppColors.secondary),
+                  label: const Text('دليل القياس باليد'),
+                  onPressed: () => showPortionGuideSheet(context),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          // Always-visible Burned Calories + Switch Card
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  const Icon(Icons.local_fire_department_rounded, color: AppColors.accent, size: 28),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'السعرات المحروقة اليوم: \u200F$burnedCal\u200F سعرة',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                        ),
+                        const Text(
+                          'إضافتها تلقائياً إلى رصيد السعرات اليومي',
+                          style: TextStyle(fontSize: 11, color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Switch(
+                    value: _addBurnedToGoal,
+                    activeColor: AppColors.primary,
+                    onChanged: (v) {
+                      setState(() => _addBurnedToGoal = v);
+                      _saveAll();
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          // Always-visible Daily Water Tracker & Reminder Card
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.water_drop_rounded, color: AppColors.secondary),
+                      const SizedBox(width: 6),
+                      const Expanded(
+                        child: Text(
+                          'معدل شرب الماء اليومي',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                        ),
+                      ),
+                      Text(
+                        '\u200F${_waterLiters.toStringAsFixed(2)}\u200F / \u200F${waterGoal.toStringAsFixed(2)}\u200F لتر',
+                        style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.secondary, fontSize: 12.5),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(
+                      value: (_waterLiters / waterGoal).clamp(0.0, 1.0),
+                      minHeight: 7,
+                      color: AppColors.secondary,
+                      backgroundColor: Colors.grey.withOpacity(0.2),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            setState(() => _waterLiters += 0.25);
+                            _saveAll();
+                          },
+                          icon: const Icon(Icons.add_rounded, size: 16),
+                          label: const Text('+كوب (250مل)'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            setState(() => _waterLiters += 0.5);
+                            _saveAll();
+                          },
+                          icon: const Icon(Icons.add_rounded, size: 16),
+                          label: const Text('+500 مل'),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'تذكير شرب الماء',
+                        icon: Icon(
+                          _waterReminder ? Icons.notifications_active_rounded : Icons.notifications_off_outlined,
+                          color: _waterReminder ? AppColors.secondary : Colors.grey,
+                        ),
+                        onPressed: () {
+                          setState(() => _waterReminder = !_waterReminder);
+                          _saveAll();
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
 
           // Streak & Badges Strip
           Container(

@@ -289,6 +289,18 @@ class AudioStudioService extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> stopAndClear() async {
+    await init();
+    try {
+      await player.stop();
+    } catch (_) {}
+    currentTrack = null;
+    isPlaying = false;
+    position = Duration.zero;
+    duration = Duration.zero;
+    notifyListeners();
+  }
+
   Future<void> playNext() async {
     if (tracks.isEmpty) return;
     if (currentTrack == null) {
