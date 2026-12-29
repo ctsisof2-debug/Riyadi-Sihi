@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'models.dart';
 import 'widgets/brand_widgets.dart';
@@ -17,6 +18,7 @@ import 'screens/audio_studio_screen.dart';
 import 'screens/smart_timer_sheet.dart';
 import 'screens/suggestions_screen.dart';
 import 'screens/course_table_screen.dart';
+import 'screens/workout_day_detail_screen.dart';
 import 'services/audio_studio_service.dart';
 import 'services/auth_service.dart';
 import 'widgets/smart_nutrition_widgets.dart';
@@ -612,17 +614,30 @@ class _MainShellState extends State<MainShell> {
               BottomAppBar(
                 shape: const CircularNotchedRectangle(),
                 notchMargin: 8,
-                height: 64,
+                height: 66,
                 padding: EdgeInsets.zero,
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    _navItem(0, Icons.home_rounded, t('الرئيسية', 'Home')),
-                    _navItem(1, Icons.menu_book_rounded, t('خططي', 'Plans')),
-                    _navItem(4, Icons.auto_awesome_rounded, t('اقتراحات', 'Explore')),
-                    const SizedBox(width: 44), // space for centered FAB
-                    _navItem(2, Icons.analytics_rounded, t('التحليلات', 'Stats')),
-                    _navItem(3, Icons.settings_rounded, t('الإعدادات', 'Settings')),
+                    Expanded(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          _navItem(0, Icons.home_rounded, t('الرئيسية', 'Home')),
+                          _navItem(1, Icons.menu_book_rounded, t('خططي', 'Plans')),
+                          _navItem(4, Icons.auto_awesome_rounded, t('اقتراحات', 'Explore')),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 68), // exact center space for docked FAB
+                    Expanded(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          _navItem(2, Icons.analytics_rounded, t('التحليلات', 'Stats')),
+                          _navItem(3, Icons.settings_rounded, t('الإعدادات', 'Settings')),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -639,7 +654,7 @@ class _MainShellState extends State<MainShell> {
       borderRadius: BorderRadius.circular(12),
       onTap: () => setState(() => _tabIndex = idx),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -688,7 +703,26 @@ class _MainShellState extends State<MainShell> {
                       imageQuality: 80,
                     );
                     if (picked != null) {
-                      setState(() => _avatarPath = picked.path);
+                      final dir = await getApplicationDocumentsDirectory();
+                      final ext = picked.path.contains('.')
+                          ? picked.path.split('.').last
+                          : 'jpg';
+                      final permanentFile = File(
+                        '${dir.path}/profile_avatar_${DateTime.now().millisecondsSinceEpoch}.$ext',
+                      );
+                      await File(picked.path).copy(permanentFile.path);
+                      // Remove previous copied avatar if inside app docs dir
+                      if (_avatarPath.isNotEmpty &&
+                          _avatarPath.startsWith(dir.path) &&
+                          _avatarPath != permanentFile.path) {
+                        final oldFile = File(_avatarPath);
+                        if (oldFile.existsSync()) {
+                          try {
+                            await oldFile.delete();
+                          } catch (_) {}
+                        }
+                      }
+                      setState(() => _avatarPath = permanentFile.path);
                       await _saveAll();
                     }
                   } catch (_) {}
@@ -795,147 +829,75 @@ class _MainShellState extends State<MainShell> {
             ),
           ),
           const SizedBox(height: 10),
-          // Always-visible Burned Calories + Switch Card
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(
-                children: [
-                  const Icon(Icons.local_fire_department_rounded, color: AppColors.accent, size: 28),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'السعرات المحروقة اليوم: \u200F$burnedCal\u200F سعرة',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-                        ),
-                        const Text(
-                          'إضافتها تلقائياً إلى رصيد السعرات اليومي',
-                          style: TextStyle(fontSize: 11, color: Colors.grey),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Switch(
-                    value: _addBurnedToGoal,
-                    activeColor: AppColors.primary,
-                    onChanged: (v) {
-                      setState(() => _addBurnedToGoal = v);
-                      _saveAll();
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          // Always-visible Daily Water Tracker & Reminder Card
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.water_drop_rounded, color: AppColors.secondary),
-                      const SizedBox(width: 6),
-                      const Expanded(
-                        child: Text(
-                          'معدل شرب الماء اليومي',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-                        ),
-                      ),
-                      Text(
-                        '\u200F${_waterLiters.toStringAsFixed(2)}\u200F / \u200F${waterGoal.toStringAsFixed(2)}\u200F لتر',
-                        style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.secondary, fontSize: 12.5),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: LinearProgressIndicator(
-                      value: (_waterLiters / waterGoal).clamp(0.0, 1.0),
-                      minHeight: 7,
-                      color: AppColors.secondary,
-                      backgroundColor: Colors.grey.withOpacity(0.2),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            setState(() => _waterLiters += 0.25);
-                            _saveAll();
-                          },
-                          icon: const Icon(Icons.add_rounded, size: 16),
-                          label: const Text('+كوب (250مل)'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            setState(() => _waterLiters += 0.5);
-                            _saveAll();
-                          },
-                          icon: const Icon(Icons.add_rounded, size: 16),
-                          label: const Text('+500 مل'),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'تذكير شرب الماء',
-                        icon: Icon(
-                          _waterReminder ? Icons.notifications_active_rounded : Icons.notifications_off_outlined,
-                          color: _waterReminder ? AppColors.secondary : Colors.grey,
-                        ),
-                        onPressed: () {
-                          setState(() => _waterReminder = !_waterReminder);
-                          _saveAll();
-                        },
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          // Streak & Badges Strip
+          // رادار الالتزام اليومي (Streak Tracker) في أعلى الشاشة الرئيسية
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
-                  AppColors.accent.withOpacity(0.18),
-                  AppColors.primary.withOpacity(0.14),
+                  AppColors.accent.withOpacity(0.22),
+                  AppColors.primary.withOpacity(0.16),
                 ],
               ),
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: AppColors.accent.withOpacity(0.35),
+                width: 1,
+              ),
             ),
             child: Row(
               children: [
-                const Text('🔥', style: TextStyle(fontSize: 20)),
-                const SizedBox(width: 8),
-                Text(
-                  t('سلسلة الالتزام: $_streakDays يوم', 'Streak: $_streakDays days'),
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: AppColors.accent.withOpacity(0.2),
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: const Text('🔥', style: TextStyle(fontSize: 20)),
                 ),
-                const Spacer(),
-                Text(
-                  _streakDays >= 7 ? '🏅 وسام البطل' : '⭐ بداية قوية',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t('رادار الالتزام اليومي', 'Daily Streak Radar'),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12.5,
+                          color: AppColors.accent,
+                        ),
+                      ),
+                      Text(
+                        t(
+                          '$_streakDays ${_streakDays == 1 ? 'يوم متتالي' : 'أيام متتالية'} من الالتزام — استمر يا بطل!',
+                          '$_streakDays consecutive day(s) — keep it up!',
+                        ),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withOpacity(0.18),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    _streakDays >= 7 ? '🏅 وسام البطل' : '⭐ بداية قوية',
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
 
           // Main Calories Ring Card
           Card(
@@ -1163,6 +1125,31 @@ class _MainShellState extends State<MainShell> {
               );
             }),
           ] else if (_homeTabIndex == 1) ...[
+            Card(
+              color: AppColors.primary.withOpacity(0.12),
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: AppColors.primary,
+                  child: Icon(Icons.military_tech_rounded, color: Colors.white),
+                ),
+                title: const Text(
+                  'تمارين العسكريين',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: const Text(
+                  'تمارين الإجازة (قاعة المدني) • تمارين المعسكر (ميداني)',
+                  style: TextStyle(fontSize: 11.5),
+                ),
+                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const MilitaryWorkoutsScreen(),
+                  ),
+                ),
+              ),
+            ),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -1198,6 +1185,16 @@ class _MainShellState extends State<MainShell> {
             ...todayEx.map((ex) => Card(
                   margin: const EdgeInsets.only(bottom: 8),
                   child: ListTile(
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => WorkoutDayDetailScreen(
+                          workoutId: ex.id,
+                          title: ex.title,
+                          subtitle: '${ex.type} • ${ex.minutes} د • اضغط لفتح جدول التمارين',
+                        ),
+                      ),
+                    ),
                     leading: Checkbox(
                       value: ex.completed,
                       activeColor: AppColors.primary,
@@ -1207,7 +1204,7 @@ class _MainShellState extends State<MainShell> {
                       },
                     ),
                     title: Text(ex.title, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text('${ex.type} • ${ex.minutes} د • ${ex.burnedCal} سعرة'),
+                    subtitle: Text('${ex.type} • ${ex.minutes} د • ${ex.burnedCal} سعرة • اضغط للتفاصيل'),
                     trailing: IconButton(
                       icon: const Icon(Icons.delete_outline_rounded, size: 18),
                       onPressed: () {
@@ -1301,6 +1298,117 @@ class _MainShellState extends State<MainShell> {
               ),
             ),
           ],
+          const SizedBox(height: 14),
+          // بطاقة معدل شرب الماء اليومي (أسفل الشاشة الرئيسية)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.water_drop_rounded, color: AppColors.secondary),
+                      const SizedBox(width: 6),
+                      const Expanded(
+                        child: Text(
+                          'معدل شرب الماء اليومي',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                        ),
+                      ),
+                      Text(
+                        '\u200F${_waterLiters.toStringAsFixed(2)}\u200F / \u200F${waterGoal.toStringAsFixed(2)}\u200F لتر',
+                        style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.secondary, fontSize: 12.5),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(
+                      value: (_waterLiters / waterGoal).clamp(0.0, 1.0),
+                      minHeight: 7,
+                      color: AppColors.secondary,
+                      backgroundColor: Colors.grey.withOpacity(0.2),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            setState(() => _waterLiters += 0.25);
+                            _saveAll();
+                          },
+                          icon: const Icon(Icons.add_rounded, size: 16),
+                          label: const Text('+كوب (250مل)'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            setState(() => _waterLiters += 0.5);
+                            _saveAll();
+                          },
+                          icon: const Icon(Icons.add_rounded, size: 16),
+                          label: const Text('+500 مل'),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'تذكير شرب الماء',
+                        icon: Icon(
+                          _waterReminder ? Icons.notifications_active_rounded : Icons.notifications_off_outlined,
+                          color: _waterReminder ? AppColors.secondary : Colors.grey,
+                        ),
+                        onPressed: () {
+                          setState(() => _waterReminder = !_waterReminder);
+                          _saveAll();
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          // بطاقة السعرات المحروقة من التمارين (أسفل الشاشة الرئيسية)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  const Icon(Icons.local_fire_department_rounded, color: AppColors.accent, size: 28),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'السعرات المحروقة من التمارين: \u200F$burnedCal\u200F سعرة',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                        ),
+                        const Text(
+                          'إضافتها تلقائياً إلى رصيد السعرات اليومي',
+                          style: TextStyle(fontSize: 11, color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Switch(
+                    value: _addBurnedToGoal,
+                    activeColor: AppColors.primary,
+                    onChanged: (v) {
+                      setState(() => _addBurnedToGoal = v);
+                      _saveAll();
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
