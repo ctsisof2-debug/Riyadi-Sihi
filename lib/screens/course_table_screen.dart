@@ -344,16 +344,18 @@ class _CourseDayDetailPageState extends State<CourseDayDetailPage> {
                                 ),
                               ),
                               const SizedBox(width: 6),
-                              IconButton(
-                                tooltip: 'إرفاق صورة / GIF / فيديو',
-                                icon: Icon(
-                                  row.mediaPath.isNotEmpty
-                                      ? (row.isVideo ? Icons.videocam_rounded : Icons.image_rounded)
-                                      : Icons.add_photo_alternate_outlined,
-                                  color: row.mediaPath.isNotEmpty ? AppColors.primary : Colors.grey,
-                                ),
-                                onPressed: () => row.mediaPath.isNotEmpty ? _previewMedia(row) : _pickMedia(row),
+                              GestureDetector(
                                 onLongPress: () => _pickMedia(row),
+                                child: IconButton(
+                                  tooltip: 'إرفاق صورة / GIF / فيديو',
+                                  icon: Icon(
+                                    row.mediaPath.isNotEmpty
+                                        ? (row.isVideo ? Icons.videocam_rounded : Icons.image_rounded)
+                                        : Icons.add_photo_alternate_outlined,
+                                    color: row.mediaPath.isNotEmpty ? AppColors.primary : Colors.grey,
+                                  ),
+                                  onPressed: () => row.mediaPath.isNotEmpty ? _previewMedia(row) : _pickMedia(row),
+                                ),
                               ),
                             ],
                           ),
